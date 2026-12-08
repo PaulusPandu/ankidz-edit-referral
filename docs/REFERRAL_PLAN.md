@@ -9,23 +9,32 @@
 
 Bring in new, qualified document editing customers through trusted customer recommendations while keeping the total reward cost within each order's gross margin.
 
-## 2. Recommended starting offer
+## 2. Draft offer and reward choice
 
 - The new customer receives a first-order discount after the referral code is checked.
-- The referring customer earns non-cash credit for a future Ankidz Edit order.
-- Credit is earned only after the referred order is paid in full and delivered.
+- The preferred starting option, based on the owner's stated choice, is non-cash credit for the referrer.
+- Consider e-wallet cashback or a choice between cash and credit as an alternative for customers who may not need another editing order.
+- Any referrer reward is earned only after the referred order is paid in full and delivered.
 - Keep percentages or fixed amounts, caps, and minimum order value configurable until prices and margins are reviewed.
 
-This follows the owner's preference for a new-customer discount plus referrer credit. Cashback is not the starting offer. Gemini's suggestion that cashback may convert better is a hypothesis to validate, not an established result for Ankidz Edit.
+The reward type is not final. Gemini's suggestion that cashback may convert better is a reasonable hypothesis for thesis customers who may be finished after one order, but it has not been measured for Ankidz Edit. Compare the options against net contribution and administration effort before choosing or offering both. If testing two options, record which offer each referrer saw and avoid changing other terms at the same time.
 
 ## 3. Customer flow
 
-1. After delivering a customer's completed work, send a unique referral code and a ready-to-forward WhatsApp message.
+1. At final file delivery, send a short thank-you, unique referral code, and a separate ready-to-forward WhatsApp bubble while the customer has just received the completed work.
 2. The new customer starts a WhatsApp conversation and shares the code while requesting a quote.
 3. The operator checks that the code is active and that the new customer's phone number has no previous paid order.
 4. Add the referral to the private operations tracker and prepare the quote with the eligible first-order discount.
-5. When the referred order is paid in full and delivered, mark it eligible and issue the referrer's credit.
-6. Confirm the credit to the referrer in WhatsApp and record when it is redeemed or expires.
+5. When the referred order is paid in full and delivered, mark it eligible and issue the approved referrer reward.
+6. Confirm the reward to the referrer in WhatsApp and record when it is paid, redeemed, or expires, as applicable.
+
+### Ready-to-forward message
+
+Keep one self-contained bubble that the customer can forward without rewriting it. Replace all bracketed fields only after the offer rules and business WhatsApp number are approved:
+
+> Butuh bantuan format skripsi atau jurnal? Chat Ankidz Edit di [tautan WhatsApp]. Sebutkan kode [KODE REFERRAL] untuk mendapat [DISKON PELANGGAN BARU]. Teman yang membagikan kode ini akan mendapat [KREDIT / REWARD REFERRER] setelah pesananmu selesai. Berlaku untuk pelanggan baru, minimum order [NILAI], sampai [TANGGAL].
+
+The delivery message should come first, then this forwardable bubble as its own message. The business should also send the referrer a separate confirmation when the reward is earned.
 
 ## 4. Proposed rules to confirm
 
@@ -33,9 +42,9 @@ This follows the owner's preference for a new-customer discount plus referrer cr
 - **One referrer:** Each referred customer can use one valid referral code. Do not combine referral codes with other promotions unless explicitly allowed.
 - **Self-referrals:** The referrer's and referred customer's phone numbers must differ. Review suspicious duplicate or coordinated claims manually.
 - **Minimum order:** Set a minimum eligible order value so small jobs do not consume the margin.
-- **Reward trigger:** Referrer credit is issued after full payment and delivery, not at inquiry or quote stage.
+- **Reward trigger:** The approved referrer reward is issued after full payment and delivery, not at inquiry or quote stage.
 - **Cancellation or refund:** No credit is earned for cancelled or unpaid work. Define how to reverse a credit if a delivered order is later refunded.
-- **Credit use:** Credit is non-cash, non-transferable, and applied to a later eligible order.
+- **Credit use:** If credit is selected, define whether it is non-cash, non-transferable, and applied to a later eligible order. If cashback is selected, document the payment method, payout timing, and recipient verification.
 - **Expiry:** Choose a validity period before launch. Gemini suggests 60–90 days; test this against the service's repeat-order cycle.
 - **Attribution window:** Decide how long a referral code remains eligible after it is issued.
 
@@ -54,7 +63,7 @@ These figures need to be checked against actual Ankidz Edit pricing and margins 
 
 ## 6. Manual pilot
 
-Use WhatsApp Business quick replies and a private operations tracker. Suggested quick replies are `/refsend` for the thank-you and share message, and `/refpaid` for the credit confirmation. The tracker should contain only information staff need to administer the offer:
+The pilot does not depend on GitHub or a software build. Use WhatsApp Business quick replies and a private operations tracker. Suggested quick replies are `/refsend` for the handover thank-you plus forwardable message, and `/refpaid` for the reward confirmation. The tracker should contain only information staff need to administer the offer:
 
 - Referral code and issue date
 - Referrer name and WhatsApp number
@@ -63,7 +72,8 @@ Use WhatsApp Business quick replies and a private operations tracker. Suggested 
 - Code validation and first-time-customer check
 - Discount applied
 - Payment and delivery dates
-- Referrer credit amount, issue date, redemption, and expiry
+- Reward type, amount, issue or payout date, redemption, and expiry where applicable
+- Referrer reward option offered or selected, if alternatives are tested
 - Exception or review note
 
 Do not put names, phone numbers, invoices, or customer documents in this GitHub repository. Store operational records in a restricted business file or system with access limited to staff who handle orders.
@@ -96,15 +106,16 @@ Assign codes, use WhatsApp Business quick replies, record referrals in a restric
 
 ### Phase 2: Decide whether to automate
 
-Automate only after the pilot shows that the offer is profitable and manual tracking is a real operational burden. Possible future components include code generation, eligibility checks, reward balances, and staff reporting. A public referral page is optional and should not be built unless WhatsApp-only sharing proves insufficient.
+The GitHub repository supports shared planning and review; it is not required to operate the manual pilot. Automate only after the pilot shows that the offer is profitable and manual tracking is a real operational burden. Possible future components include code generation, eligibility checks, reward balances, and staff reporting. A public referral page is optional and should not be built unless WhatsApp-only sharing proves insufficient.
 
 ## 9. Decisions needed before launch
 
 1. Fixed amount or percentage for the new-customer discount, including any cap.
-2. Fixed amount or percentage for the referrer credit, including any cap.
-3. Minimum order value for the offer.
-4. Credit expiry and referral-code attribution window.
-5. Whether credit can be combined with other promotions.
-6. Pilot duration and who will own daily tracking.
-7. Refund and credit-reversal policy.
+2. Fixed amount or percentage for the referrer reward, including any cap.
+3. Whether the referrer receives credit only, e-wallet cashback, or a choice between the two.
+4. Minimum order value for the offer.
+5. Credit expiry and referral-code attribution window.
+6. Whether a reward can be combined with other promotions.
+7. Pilot duration and who will own daily tracking.
+8. Refund and reward-reversal policy.
 

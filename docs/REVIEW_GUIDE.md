@@ -19,12 +19,15 @@ This repository is the shared place to guide and evaluate the Ankidz Edit referr
 ### Customer experience
 
 - Is the offer easy to explain and forward in WhatsApp?
+- Can a customer forward the prepared message as-is at final file delivery?
 - Are the discount, credit, timing, and exclusions clear before the new customer orders?
 - Is the message suitable for individual referrals and class group sharing?
+- Would credit, e-wallet cashback, or a choice of reward motivate completed thesis customers to refer a friend?
 
 ### Product and engineering
 
 - Can the manual pilot run with the current order records and WhatsApp Business quick replies?
+- Is GitHub only being used for shared planning and review, with day-to-day pilot records held in the restricted operations tracker?
 - What problems would justify automation after the pilot?
 - If automation is justified, where should the referral balance and eligibility checks live?
 
