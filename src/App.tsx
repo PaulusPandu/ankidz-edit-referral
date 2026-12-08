@@ -35,15 +35,25 @@ function Button({ children, variant = "primary", className = "", ...props }: {
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [passwordSetup, setPasswordSetup] = useState(() => /(?:^|&)type=(?:invite|recovery)(?:&|$)/.test(window.location.hash.replace(/^#/, "")));
   useEffect(() => {
     if (!supabase) { setAuthLoading(false); return; }
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthLoading(false); });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
+      if (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && /(?:^|&)type=invite(?:&|$)/.test(window.location.hash.replace(/^#/, "")))) {
+        setPasswordSetup(true);
+      }
+    });
     return () => listener.subscription.unsubscribe();
   }, []);
 
   if (!hasSupabaseConfig || !supabase) return <SetupNotice />;
   if (authLoading) return <div className="center-screen"><LoaderCircle className="spin" size={28} /></div>;
+  if (passwordSetup) return <PasswordSetup hasSession={Boolean(session)} onDone={() => {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setPasswordSetup(false);
+  }} />;
   if (!session) return <SignIn />;
   return <StaffConsole session={session} />;
 }
@@ -62,10 +72,19 @@ function SignIn() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     const { error: signInError } = await supabase!.auth.signInWithPassword({ email: email.trim(), password });
     if (signInError) setError("Email atau kata sandi tidak sesuai, atau akun belum diaktifkan.");
+    setBusy(false);
+  }
+  async function requestReset() {
+    if (!email.trim()) { setError("Masukkan email akun terlebih dahulu."); return; }
+    setBusy(true); setError(""); setNotice("");
+    const { error: resetError } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+    if (resetError) setError("Tautan pemulihan belum dapat dikirim. Hubungi administrator.");
+    else setNotice("Jika akun tersedia, tautan pengaturan kata sandi akan dikirim ke email tersebut.");
     setBusy(false);
   }
   return <div className="auth-screen"><div className="auth-brand">
@@ -81,10 +100,45 @@ function SignIn() {
       <label>Email<input autoComplete="username" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="nama@ankidz.id" required /></label>
       <label>Kata sandi<input autoComplete="current-password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Masukkan kata sandi" required /></label>
       {error && <div className="form-error">{error}</div>}
+      {notice && <div className="auth-notice">{notice}</div>}
       <Button type="submit" className="auth-submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17} /> : "Masuk"}<ArrowRight size={16} /></Button>
+      <button type="button" className="auth-recovery" disabled={busy} onClick={() => void requestReset()}>Lupa atau atur kata sandi</button>
       <div className="auth-foot"><LockLabel /> Akun staf dikelola oleh administrator.</div>
     </form>
   </div><div className="auth-bottom">Ankidz Edit <span>·</span> POS & Cashback Referral</div></div>;
+}
+
+function PasswordSetup({ hasSession, onDone }: { hasSession: boolean; onDone: () => void }) {
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setError("");
+    if (!hasSession) { setError("Tautan tidak valid atau sudah kedaluwarsa. Minta administrator mengirim tautan baru."); return; }
+    if (password.length < 8) { setError("Kata sandi harus terdiri dari minimal 8 karakter."); return; }
+    if (password !== confirmPassword) { setError("Konfirmasi kata sandi belum sama."); return; }
+    setBusy(true);
+    const { error: updateError } = await supabase!.auth.updateUser({ password });
+    if (updateError) setError("Kata sandi belum dapat disimpan. Coba lagi atau minta tautan baru.");
+    else setSuccess(true);
+    setBusy(false);
+  }
+  return <div className="auth-screen"><div className="auth-brand">
+    <div className="brand-mark"><BookOpenCheck size={22} /></div><div><strong>Ankidz Edit</strong><span>Operations workspace</span></div>
+  </div><div className="auth-layout auth-layout-single"><form className="auth-card" onSubmit={submit}>
+    <div className="auth-card-head"><div className="auth-icon"><ShieldCheck size={20} /></div><h2>{success ? "Kata sandi tersimpan" : "Atur kata sandi"}</h2>
+      <p>{success ? "Gunakan kata sandi baru untuk masuk ke POS Ankidz Edit." : "Buat kata sandi pribadi untuk akun staf Anda."}</p></div>
+    {!success && <>
+      <label>Kata sandi baru<input autoComplete="new-password" type="password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimal 8 karakter" required /></label>
+      <label>Ulangi kata sandi<input autoComplete="new-password" type="password" minLength={8} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="Masukkan kembali kata sandi" required /></label>
+      {error && <div className="form-error">{error}</div>}
+      <Button type="submit" className="auth-submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17} /> : "Simpan kata sandi"}<ArrowRight size={16} /></Button>
+    </>}
+    {success && <Button type="button" className="auth-submit" onClick={onDone}>Lanjut masuk<ArrowRight size={16} /></Button>}
+    <div className="auth-foot"><LockLabel /> Jangan bagikan tautan atau kata sandi.</div>
+  </form></div><div className="auth-bottom">Ankidz Edit <span>·</span> POS & Cashback Referral</div></div>;
 }
 
 function LockLabel() { return <><ShieldCheck size={14} /><span>Akses terbatas</span></>; }
