@@ -1,124 +1,119 @@
-# Referral Program Plan
+# Ankidz Edit POS & Cashback Referral System
 
-**Status:** Draft for review  
-**Service:** Ankidz Edit document editing and formatting  
-**Primary channel:** WhatsApp  
-**Initial operating mode:** Manual pilot
+**Status:** Product specification  
+**Primary users:** Owner, partner, customer-service staff, editors  
+**Operating environment:** PC-first web app, responsive fallback  
+**Main channel:** WhatsApp deep links; no messaging API
 
-## 1. Goal
+## Goal
 
-Bring in new, qualified document editing customers through trusted customer recommendations while keeping the total reward cost within each order's gross margin.
+Run customer intake, price calculation, order status, referral cashback, GoPay payouts, and revision warranty tracking in one staff-only operations app.
 
-## 2. Draft offer and reward choice
+## Final business rules
 
-- The new customer receives a first-order discount after the referral code is checked.
-- Current working recommendation: e-wallet cashback for the referrer, because a thesis or journal formatting customer may have no later order where credit can be used.
-- Store credit remains a reasonable alternative for customers likely to order later-stage editing or revisions.
-- A choice of cashback or credit may be tested later if the extra administration and economics are acceptable.
-- Any referrer reward is earned only after the referred order is paid in full and delivered.
-- Keep percentages or fixed amounts, caps, and minimum order value configurable until prices and margins are reviewed.
+### Referral discount and cashback
 
-The reward type and value are not approved. Cashback is the leading option to evaluate for the first pilot, not a proven winner. Check whether likely one-time customers prefer it and whether its cost fits the margin. The [reward model review](REWARD_MODEL_REVIEW.md) compares cashback, credit, and choice in more detail.
+- **Minimum order value:** Rp40,000, measured against subtotal before discount.
+- **New customer discount:** Rp5,000 off their first order only, when their normalized WhatsApp number begins with `628`, has no prior order, the referral code is valid, and subtotal is at least Rp40,000.
+- **Self-referral check:** The referral code owner and new customer's normalized WhatsApp number must differ.
+- **Referrer reward:** Rp10,000 GoPay cashback for each qualifying referred order.
+- **Cashback trigger:** Mark cashback `ready_for_payout` only when the order is Paid & Delivered. The flow assumes the customer pays in full after receiving a watermarked preview and receives the final file after payment.
+- **Payout schedule:** Group eligible cashback by referrer for Saturday payout via GoPay Merchant. The stated Rp0 transfer fee is an operating assumption to confirm with the account before the first payout.
+- **Payout record:** After payment is made externally, staff marks all qualifying cashback for that referrer paid and records the timestamp. The app does not initiate transfers.
+- Referral code is auto-generated for customers when their first order is marked Paid & Delivered. Use a unique, shareable code such as `ANKIDZ-RINA42`, with uniqueness enforced by the database.
 
-## 3. Customer flow
+### Warranty
 
-1. At final file delivery, send a short thank-you, unique referral code, and a separate ready-to-forward WhatsApp bubble while the customer has just received the completed work.
-2. The new customer starts a WhatsApp conversation and shares the code while requesting a quote.
-3. The operator checks that the code is active and that the new customer's phone number has no previous paid order.
-4. Add the referral to the private operations tracker and prepare the quote with the eligible first-order discount.
-5. When the referred order is paid in full and delivered, mark it eligible. Apply any established acceptance or refund-review period before payout if the service terms require one.
-6. Issue the approved referrer reward, confirm it in WhatsApp, and record when it is paid, redeemed, or expires, as applicable.
+Each Paid & Delivered order starts a 10-day warranty window from `delivered_at`, covering at most two revisions. Show `0/2`, `1/2`, or `2/2` and the remaining days. Do not allow the app to record a third revision or misrepresent an expired window as active.
 
-### Ready-to-forward message
+## Staff workflow
 
-Keep one self-contained bubble that the customer can forward without rewriting it. Replace all bracketed fields only after the offer rules and business WhatsApp number are approved:
+### New order and price calculator
 
-> Butuh bantuan format skripsi atau jurnal? Chat Ankidz Edit di [tautan WhatsApp]. Sebutkan kode [KODE REFERRAL] untuk mendapat [DISKON PELANGGAN BARU]. Teman yang membagikan kode ini akan mendapat [CASHBACK E-WALLET / REWARD REFERRER] setelah pesananmu lunas dan file selesai dikirim. Berlaku untuk pelanggan baru, minimum order [NILAI], sampai [TANGGAL].
+- Normalize a pasted WhatsApp number from `08...`, `8...`, or `628...` to `628...` and look up the customer.
+- For an existing customer, fill name, campus, major, and GoPay number, and default lead source to `Repeat Order`.
+- For a new customer, allow staff to record the customer profile and search or add campus and major values.
+- Validate the referral code and eligibility. Calculate subtotal from the active service prices, apply the Rp5,000 discount only when every rule passes, and set a Rp10,000 cashback reward only for a qualifying referral order.
+- Show a clickable grid for all 19 services with fast quantity controls, editable item quantity, and a live subtotal, discount, and total.
+- Save the order and its item price/name snapshots together. Validate financial rules in Postgres as well as in the UI.
 
-The delivery message should come first, then this forwardable bubble as its own message. The business should also send the referrer a separate confirmation when the reward is earned.
+### Lead source options
 
-## 4. Proposed rules to confirm
+`Repeat Order`, `Referral (Teman)`, `Ankidz Print Pamulang`, `Ankidz Print Pakuan`, `Ankidz Print Bogor`, `Ankidz Print Depok`, `Instagram`, `TikTok`, `Google`, `Shopee`, `Tokopedia`, `Lainnya`.
 
-- **New customer:** The phone number has no previous paid Ankidz Edit order.
-- **One referrer:** Each referred customer can use one valid referral code. Do not combine referral codes with other promotions unless explicitly allowed.
-- **Self-referrals:** The referrer's and referred customer's phone numbers must differ. Review suspicious duplicate or coordinated claims manually.
-- **Minimum order:** Set a minimum eligible order value so small jobs do not consume the margin.
-- **Reward trigger:** The approved reward is issued after full payment and delivery, not at inquiry or quote stage. State the payout timing in the offer.
-- **Cancellation or refund:** No reward is earned for cancelled or unpaid work. Define how to handle a refund after the referral reward has been issued.
-- **Cashback:** Confirm supported e-wallets, payout owner, payout timing, and recipient verification. Collect payout details only when needed, in the restricted operations tracker.
-- **Credit:** If selected, define whether it is non-cash, non-transferable, and limited to eligible future orders.
-- **Expiry:** Set referral-code validity before launch. If credit is selected, set a separate credit-expiry period. Gemini's 60–90 day code suggestion is a starting point to review against the service's customer journey.
-- **Attribution window:** Decide how long a referral code remains eligible after it is issued.
+### Order pipeline and WhatsApp actions
 
-## 5. Reward economics
+Filterable list or board with `In Progress`, `Preview Sent`, and `Paid & Delivered`. Search by WhatsApp number, customer name, order code, or campus. Show referral status and warranty progress for each order.
 
-Do not set final reward values until the team reviews typical order prices and gross margins by service type. Compare fixed amounts with capped percentages. Confirm that the new-customer discount and referrer reward together leave an acceptable contribution after direct labor and other order costs. Include the full cashback amount as a cost when it is promised, even if payout happens later.
+- **Send Preview & QRIS Invoice:** Opens a prefilled WhatsApp message with itemized services, discount, amount due, QRIS instruction, and the 10-day / two-revision warranty terms.
+- **Deliver Final File + Referral Code:** When staff marks an order Paid & Delivered, assign the customer a referral code if they do not have one, open a final-delivery WhatsApp message, and offer one-click copy of a forwardable Indonesian promo bubble.
+- WhatsApp links use `https://wa.me/62...`. The operator attaches files or confirms payment manually in the external WhatsApp and payment apps.
 
-Gemini proposed these example ranges for consideration, not approval:
+### Saturday GoPay payout queue
 
-- New-customer discount: 10%–15%, or a fixed amount such as Rp15,000.
-- E-wallet cashback: Rp15,000–Rp25,000.
-- Referrer credit: Rp20,000–Rp30,000.
-- Minimum order example: Rp50,000.
-- Code validity example: 60–90 days.
+Group all `ready_for_payout` orders by referrer. Show referrer, GoPay/WhatsApp number, total owed, and qualifying friend orders. Staff completes the GoPay transfer outside this app, then uses **Mark All Paid for Referrer** to write `cashback_status = paid` and `cashback_paid_at`. **Send GoPay Receipt via WA** opens a prefilled confirmation message.
 
-These figures need to be checked against actual Ankidz Edit pricing and margins before they appear in customer messages.
+### Dashboard and settings
 
-## 6. Manual pilot
+Dashboard metrics: gross revenue (subtotal), discounts, cashback paid and queued, net revenue (customer amounts after discounts), order count, average order value, repeat-order share, referral conversion, and top campuses and majors. Define each metric consistently in the app.
 
-The pilot does not depend on GitHub or a software build. Use WhatsApp Business quick replies and a private operations tracker. Suggested quick replies are `/refsend` for the handover thank-you plus forwardable message, and `/refpaid` for the reward confirmation. The tracker should contain only information staff need to administer the offer:
+Settings manage the 19 services and prices, Rp40,000 MOV, Rp5,000 first-order discount, Rp10,000 referral cashback, business WhatsApp number, QRIS instructions, staff access, campus list, and major list.
 
-- Referral code and issue date
-- Referrer name and WhatsApp number
-- Referred customer's name and WhatsApp number
-- New order ID, order value, and service type
-- Code validation and first-time-customer check
-- Discount applied
-- Payment and delivery dates
-- Reward type, amount, status, issue or payout date, redemption, and expiry where applicable
-- Referrer reward option offered or selected, if alternatives are tested
-- Exception or review note
+## Seeded service price list
 
-Do not put names, phone numbers, invoices, or customer documents in this GitHub repository. Store operational records in a restricted business file or system with access limited to staff who handle orders.
+| Service | Unit price (IDR) | Unit |
+|---|---:|---|
+| Ukuran Kertas + Margin | 300 | hlm |
+| Nomor Halaman | 300 | hlm |
+| Font + Spasi + Paragraf | 800 | hlm |
+| Daftar Isi | 8500 | hlm daftar |
+| Daftar Tabel | 8500 | hlm daftar |
+| Daftar Gambar | 8500 | hlm daftar |
+| Daftar Lampiran | 8500 | hlm daftar |
+| Daftar Pustaka | 8500 | hlm daftar |
+| Hapus Section | 500 | section |
+| Buat Jurnal | 40000 | jurnal |
+| Ubah 2 Kolom | 20000 | jurnal |
+| Ketik | 15000 | hlm |
+| Typo | 500 | hlm |
+| Scan | 2000 | hlm |
+| Edit Form PDF | 2000 | request |
+| Penghapusan Karakter | 800 | hlm |
+| Pisah File | 7000 | order |
+| Referensi Daftar Pustaka | 1500 | referensi |
+| Convert PDF ke Word | 2000 | file |
 
-Run a short pilot, review actual conversion and reward cost, and extend the pilot if there are too few completed referrals to judge the offer. Change one reward rule at a time where practical so the result remains interpretable.
+Seed values are the user-provided February 2026 Ankidz Edit price list. Keep them editable in Settings.
 
-## 7. Measures for the pilot review
+## Lookup data
 
-- Valid referral codes shared and used
-- Referred inquiries that become paid, delivered orders
-- First-order conversion rate for referred leads
-- Average referred order value by service type
-- Discount and referrer reward cost per completed referred order
-- Contribution after direct order costs and referral rewards
-- Credit redemption rate if offered, cashback payout completion, and repeat-order rate
-- Time spent administering referrals
-- Invalid, duplicate, cancelled, or refunded claims
+### Campuses
 
-Do not judge success on referral volume alone. The program should add profitable orders without creating excessive manual work.
+Universitas Pamulang (Unpam), Universitas Pakuan (Unpak), Universitas Gunadarma (UG), STIKes Widya Dharma Husada (WDH), Institut Bisnis dan Informatika Kesatuan (IBIK), IPB University, Universitas Esa Unggul, Universitas Budi Luhur, Universitas Terbuka (UT), Universitas Pasundan, STTIF Bogor.
 
-## 8. Phases
+### Majors
 
-### Phase 0: Confirm the rules
+Manajemen, Akuntansi, Farmasi / Apoteker, Ilmu Hukum, Pendidikan Guru SD (PGSD), Psikologi, Ilmu Komputer / IT, Sastra Inggris / Indonesia, Keperawatan / Kebidanan.
 
-Review service prices, margins, repeat-order patterns, and payout operations. Select the discount and referrer reward, set the minimum order, attribution and expiry periods, and approve customer-facing wording.
+## Data and security architecture
 
-### Phase 1: Run the manual pilot
+- **customers:** UUID, name, unique normalized WhatsApp number, optional GoPay number defaulting to WhatsApp, campus, major, unique referral code, created timestamp.
+- **services:** UUID, name, integer IDR unit price, unit label, active flag, sort order.
+- **campuses / majors:** searchable lookup data with inline add.
+- **orders:** UUID, daily display code, unique order hash, customer, lead source, optional referral code/referrer, JSONB item snapshots, subtotal, discount, total, cashback amount/status/timestamp, status, revision count, delivery timestamp, notes, creator, and created timestamp.
+- **app_settings:** MOV, friend discount, referrer cashback, business WhatsApp number, and QRIS note.
+- **staff_members:** Auth user membership and role. Owner and partner manage prices, staff, lookups, and settings. Editors operate customers and orders. Keep public sign-up disabled and provision staff accounts by invitation.
+- **referral leads:** Capture referred inquiries that do not become orders, so referral conversion has a real denominator. Store only the fields needed to follow up and link converted leads to orders.
+- RLS is enabled on every exposed table. Require an active staff membership for any business data. Never put a Supabase service-role key in the browser or GitHub.
+- Normalize WhatsApp numbers before lookup and enforce the normalized `628...` format and uniqueness in the database.
+- Calculate eligibility and totals in a Postgres transaction when saving an order; the browser's live quote is a preview. Recheck first-order status, minimum subtotal, and self-referral in the database to prevent duplicate discounts.
+- Keep customer names, WhatsApp numbers, GoPay details, invoices, and documents out of this public GitHub repository.
 
-Assign codes, use WhatsApp Business quick replies, record referrals in a restricted tracker, and review the measures above.
+## Deployment
 
-### Phase 2: Decide whether to automate
-
-The GitHub repository supports shared planning and review; it is not required to operate the manual pilot. Automate only after the pilot shows that the offer is profitable and manual tracking is a real operational burden. Possible future components include code generation, eligibility checks, reward balances, and staff reporting. A public referral page is optional and should not be built unless WhatsApp-only sharing proves insufficient.
-
-## 9. Decisions needed before launch
-
-1. Fixed amount or percentage for the new-customer discount, including any cap.
-2. Fixed amount or percentage for the referrer reward, including any cap.
-3. Whether the first pilot uses e-wallet cashback, store credit, or a choice between the two.
-4. Minimum order value for the offer.
-5. Referral-code attribution window and, if applicable, credit expiry.
-6. Whether a reward can be combined with other promotions.
-7. Pilot duration and who will own daily tracking.
-8. Refund and reward-reversal policy.
+- React + TypeScript + Vite + Tailwind CSS.
+- Cloudflare Pages on the `master` branch, build command `npm run build`, output `dist`, and `public/_redirects` containing `/* /index.html 200`.
+- Supabase Auth email/password, database in the selected Singapore region, and Pages production URL allow-listed in Auth redirect settings.
+- `.env.example` contains `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` placeholders. Configure actual public client values as Cloudflare Pages environment variables; never commit credentials.
+- Use only free hosting and free-tier Supabase resources. Do not add paid WhatsApp integrations or other paid APIs.
 
