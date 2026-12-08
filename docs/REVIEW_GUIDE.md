@@ -8,21 +8,22 @@ This repository is the shared place to guide and evaluate the Ankidz Edit referr
 
 - Does the WhatsApp flow fit the current quote, payment, and file-delivery process?
 - Which document editing service types and order values should qualify?
-- Who will issue codes, verify new customers, and manage earned credit?
+- Who will issue codes, verify new customers, and manage rewards or payouts?
 
 ### Pricing and finance
 
 - What are typical prices and gross margins by service type?
-- What discount and credit can the business afford after direct labor costs?
+- What discount and referrer reward can the business afford after direct labor costs?
+- Does e-wallet payout fit the order margin and current payment workflow?
 - What minimum order value, caps, and expiry periods are practical?
 
 ### Customer experience
 
 - Is the offer easy to explain and forward in WhatsApp?
 - Can a customer forward the prepared message as-is at final file delivery?
-- Are the discount, credit, timing, and exclusions clear before the new customer orders?
+- Are the discount, reward, timing, and exclusions clear before the new customer orders?
 - Is the message suitable for individual referrals and class group sharing?
-- Would credit, e-wallet cashback, or a choice of reward motivate completed thesis customers to refer a friend?
+- Would e-wallet cashback, store credit, or a choice of reward motivate completed thesis customers to refer a friend?
 
 ### Product and engineering
 

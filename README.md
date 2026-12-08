@@ -7,6 +7,7 @@ A WhatsApp-first referral program for Ankidz Edit's thesis and journal document 
 ## Start here
 
 - [Referral plan](docs/REFERRAL_PLAN.md)
+- [Reward model review](docs/REWARD_MODEL_REVIEW.md)
 - [Review guide](docs/REVIEW_GUIDE.md)
 
 Reward amounts, minimum order value, eligibility period, and final launch dates are still open decisions. No customer-facing offer is approved yet.
