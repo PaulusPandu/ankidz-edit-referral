@@ -86,3 +86,47 @@ html[data-theme="dark"] .theme-toggle{background:#202a23;border-color:#34443a;co
 @media(max-width:720px){.auth-header .theme-toggle{font-size:9px;padding:6px 8px}.auth-theme-toggle{top:12px;right:12px}}
 
 .invoice-brand>img{width:min(238px,48%);height:68px;object-fit:contain;object-position:left center}
+
+/* Dense operations UI: keep page orientation, remove low-value microcopy, and make key text easy to scan. */
+.page-heading .eyebrow,.page-heading .subheading{display:none}
+.sheet-page-heading{display:none}
+.shell{font-size:14px}
+.workspace-pill{font-size:13px}
+.nav-label{font-size:11px}
+.nav-item{font-size:14px;padding-top:11px;padding-bottom:11px}
+.nav-item b,.online-status{font-size:12px}
+.user-meta strong{font-size:13px}
+.user-meta span{font-size:12px}
+.breadcrumbs{font-size:13px}
+.page-heading h1{font-size:27px}
+.button,.link-button,.filter-tabs button,.table-search input,.service-search input{font-size:13px}
+.metric-card p,.metric-helper,.funnel-caption,.funnel-foot{font-size:12px}
+.panel-head h2,.section-heading h2,.quote-head h2{font-size:16px}
+.panel-head p,.section-heading p{font-size:12px}
+.data-table th{font-size:11px}
+.data-table td{font-size:12px}
+.data-table small,.order-code{font-size:12px}
+.settings-fields label,.form-grid label,.sheet-customer-grid label,.sheet-extra-fields label{font-size:13px}
+.settings-fields input,.settings-fields select,.settings-fields textarea,.form-grid input,.form-grid select,.form-grid textarea,.sheet-customer-grid input,.sheet-customer-grid select,.sheet-extra-fields input,.sheet-extra-fields textarea{font-size:14px;min-height:42px}
+.sheet-service-toolbar h2{font-size:16px}
+.sheet-service-toolbar p{display:none}
+.sheet-service-toolbar .service-search input{font-size:14px}
+.sheet-table{font-size:14px}
+.sheet-table th{font-size:12px}
+.sheet-table td:first-child strong{font-size:14px}
+.sheet-table td:first-child small,.sheet-empty-row td{font-size:12px}
+.sheet-qty{height:38px;font-size:15px}
+.sheet-extra summary{font-size:13px}
+.sheet-extra summary>span:last-child,.sheet-referral-body>small{font-size:12px}
+.referral-input-row input,.referral-input-row .button{font-size:13px;min-height:40px}
+.sheet-total-row>div:first-child,.sheet-total-row>div:first-child small{font-size:12px}
+.sheet-total-row>div:first-child strong{font-size:18px}
+.sheet-total span{font-size:12px}
+.sheet-total strong{font-size:30px}
+.sheet-save{font-size:14px;min-height:58px}
+.sheet-save kbd,.field-label-row kbd,.sheet-referral summary kbd{font-size:10px}
+.sheet-foot{display:none}
+.field-label-row{display:flex;align-items:center;justify-content:space-between}
+.service-search kbd{font-size:10px}
+.shell small{font-size:12px}
+html[data-theme="dark"] .page-heading h1,html[data-theme="dark"] .panel h2,html[data-theme="dark"] .sheet-service-toolbar h2{color:#e4ebe6}
