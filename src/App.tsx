@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   ArrowRight, ArrowUpRight, BadgePercent, Banknote,
@@ -205,6 +205,28 @@ function StaffConsole({ session }: { session: Session }) {
   ];
   const pageTitle = nav.find(n => n.key === page)?.label || "Ringkasan";
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && /^[1-6]$/.test(event.key)) {
+        const target = nav[Number(event.key) - 1];
+        if (target) { event.preventDefault(); setPage(target.key); setMobileMenu(false); }
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key === "F1") {
+        event.preventDefault();
+        setPage("orders");
+        window.setTimeout(() => document.getElementById("order-search")?.focus(), 0);
+      } else if (event.key === "F2") {
+        event.preventDefault();
+        setPage("pos");
+        window.setTimeout(() => document.getElementById("service-search")?.focus(), 0);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [nav]);
+
   if (loading) return <div className="center-screen"><LoaderCircle className="spin" size={28} /></div>;
   if (loadError) return <div className="center-screen"><div className="setup-card"><ShieldCheck size={28} /><h1>Akses staf belum aktif</h1><p>{loadError}</p><Button variant="secondary" onClick={() => void supabase?.auth.signOut()}>Keluar</Button></div></div>;
 
@@ -225,11 +247,16 @@ function StaffConsole({ session }: { session: Session }) {
     const { data: updatedCustomer, error: customerError } = await supabase!.from("customers").select("referral_code").eq("id", order.customer_id).single();
     if (customerError) { setToast(`Order selesai, tetapi kode referral gagal dimuat: ${customerError.message}`); await refresh(); return; }
     const referralCode = updatedCustomer.referral_code || "kode referral Anda";
-    const msg = `Halo ${order.customer?.name || "Kak"}, pembayaran order ${order.order_code} sudah kami terima. File final sudah dikirim. Garansi revisi berlaku 10 hari, maksimal 2 kali, sejak hari ini.\n\nKode referral Anda: ${referralCode}. Bagikan ke teman untuk diskon Rp5.000 pada pesanan pertama dengan minimum order Rp40.000. Anda mendapat cashback GoPay Rp10.000 setelah pesanan teman lunas dan file final dikirim.`;
+    const friendDiscount = idr(data.settings?.friend_discount ?? 5000);
+    const minimumOrder = idr(data.settings?.mov_amount ?? 40000);
+    const referrerCashback = idr(data.settings?.referrer_cashback ?? 10000);
+    const msg = `Halo ${order.customer?.name || "Kak"}, pembayaran order ${order.order_code} sudah kami terima. File final sudah dikirim. Garansi revisi berlaku 10 hari, maksimal 2 kali, sejak hari ini.\n\nKode referral Anda: ${referralCode}. Bagikan ke teman untuk diskon ${friendDiscount} pada pesanan pertama dengan minimum order ${minimumOrder}. Anda mendapat cashback GoPay ${referrerCashback} setelah pesanan teman lunas dan file final dikirim.`;
     window.open(whatsappLink(order.customer?.whatsapp || "", msg), "_blank", "noopener,noreferrer");
-    await navigator.clipboard.writeText(`Butuh bantuan format skripsi atau jurnal? Chat Ankidz Edit di ${whatsappLink(settingsNumber(data.settings), "").split("?")[0]}. Sebutkan kode ${referralCode} untuk diskon Rp5.000 pada pesanan pertama, minimum order Rp40.000. Teman yang membagikan kode ini mendapat cashback GoPay Rp10.000 setelah pesananmu lunas dan file final dikirim.`);
+    let referralCopied = true;
+    try { await navigator.clipboard.writeText(`Butuh bantuan format skripsi atau jurnal? Chat Ankidz Edit di ${whatsappLink(settingsNumber(data.settings), "").split("?")[0]}. Sebutkan kode ${referralCode} untuk diskon ${friendDiscount} pada pesanan pertama, minimum order ${minimumOrder}. Teman yang membagikan kode ini mendapat cashback GoPay ${referrerCashback} setelah pesananmu lunas dan file final dikirim.`); }
+    catch { referralCopied = false; }
     await refresh();
-    setToast("Pesanan selesai. Pesan referral sudah dibuka dan promo disalin.");
+    setToast(referralCopied ? "Pesanan selesai. Pesan referral dibuka dan teks promo disalin." : "Pesanan selesai dan WhatsApp dibuka. Salin teks referral secara manual jika diperlukan.");
   }
 
   async function recordRevision(order: Order) {
@@ -288,7 +315,7 @@ function StaffConsole({ session }: { session: Session }) {
     <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>
       <div className="side-brand"><div className="brand-mark"><BookOpenCheck size={20} /></div><div><strong>Ankidz Edit</strong><span>POS · Cashback</span></div><button className="mobile-close" onClick={() => setMobileMenu(false)}><X size={18} /></button></div>
       <div className="workspace-pill"><div className="workspace-dot" /><span>Workspace utama</span><ChevronDown size={14} /></div>
-      <nav className="side-nav">{nav.map(item => <div key={item.key}>{item.group !== nav[nav.indexOf(item) - 1]?.group && <div className="nav-label">{item.group}</div>}<button className={`nav-item ${page === item.key ? "active" : ""}`} onClick={() => { setPage(item.key); setMobileMenu(false); }}><item.icon size={17} strokeWidth={1.8} /><span>{item.label}</span>{item.count ? <b>{item.count}</b> : null}</button></div>)}</nav>
+      <nav className="side-nav">{nav.map((item, index) => <div key={item.key}>{item.group !== nav[index - 1]?.group && <div className="nav-label">{item.group}</div>}<button className={`nav-item ${page === item.key ? "active" : ""}`} onClick={() => { setPage(item.key); setMobileMenu(false); }}><item.icon size={17} strokeWidth={1.8} /><span>{item.label}</span>{item.count ? <b>{item.count}</b> : null}<kbd className="nav-shortcut">Alt+{index + 1}</kbd></button></div>)}</nav>
       <div className="side-bottom"><div className="online-status"><span /> Database tersambung</div><div className="user-chip"><div className="avatar">{staffName.split(" ").map(x => x[0]).slice(0, 2).join("").toUpperCase()}</div><div className="user-meta"><strong>{staffName}</strong><span>{staffRole}</span></div><button title="Keluar" onClick={() => void supabase!.auth.signOut()}><LogOut size={16} /></button></div></div>
     </aside>
     {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Tutup menu" />}
@@ -309,13 +336,16 @@ function StaffConsole({ session }: { session: Session }) {
 
 function Dashboard({ data, onNewOrder, onOpenOrders, onOpenCashback }: { data: WorkspaceData; onNewOrder: () => void; onOpenOrders: () => void; onOpenCashback: () => void }) {
   const orders = data.orders;
+  const jakartaDate = (value: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+  const today = jakartaDate(new Date());
+  const todaysOrders = orders.filter(order => jakartaDate(order.created_at) === today);
   const gross = orders.reduce((sum, order) => sum + Number(order.subtotal), 0);
   const net = orders.reduce((sum, order) => sum + Number(order.total_amount), 0);
   const discounts = orders.reduce((sum, order) => sum + Number(order.discount_amount), 0);
   const paidCashback = orders.filter(o => o.cashback_status === "paid").reduce((sum, o) => sum + Number(o.cashback_amount), 0);
   const queued = orders.filter(o => o.cashback_status === "ready_for_payout").reduce((sum, o) => sum + Number(o.cashback_amount), 0);
-  const delivered = orders.filter(o => o.status === "paid_and_delivered").length;
-  const repeat = orders.filter(o => o.lead_source === "Repeat Order").length;
+  const delivered = todaysOrders.filter(o => o.status === "paid_and_delivered").length;
+  const repeat = todaysOrders.filter(o => o.lead_source === "Repeat Order").length;
   const convertedLeads = data.leads.filter(l => l.status === "converted").length;
   const referralConversion = data.leads.length ? Math.round((convertedLeads / data.leads.length) * 100) : 0;
   const recent = orders.slice(0, 6);
@@ -338,11 +368,11 @@ function Dashboard({ data, onNewOrder, onOpenOrders, onOpenCashback }: { data: W
           <div className="funnel-track"><div style={{ width: `${Math.min(100, referralConversion)}%` }} /></div>
           <div className="funnel-foot"><span>{convertedLeads} order selesai</span><span>{data.leads.length} prospek</span></div>
         </section>
-        <section className="panel mini-stats"><div className="panel-head"><div><h2>Ringkasan order</h2><p>Status hari ini</p></div><div className="small-icon blue"><FileCheck2 size={17} /></div></div>
-          <div className="mini-row"><span><i className="status-dot gray" />Dalam proses</span><strong>{orders.filter(o => o.status === "in_progress").length}</strong></div>
-          <div className="mini-row"><span><i className="status-dot blue" />Preview terkirim</span><strong>{orders.filter(o => o.status === "preview_sent").length}</strong></div>
+        <section className="panel mini-stats"><div className="panel-head"><div><h2>Ringkasan order</h2><p>Order masuk hari ini (WIB)</p></div><div className="small-icon blue"><FileCheck2 size={17} /></div></div>
+          <div className="mini-row"><span><i className="status-dot gray" />Dalam proses</span><strong>{todaysOrders.filter(o => o.status === "in_progress").length}</strong></div>
+          <div className="mini-row"><span><i className="status-dot blue" />Preview terkirim</span><strong>{todaysOrders.filter(o => o.status === "preview_sent").length}</strong></div>
           <div className="mini-row"><span><i className="status-dot green" />Selesai</span><strong>{delivered}</strong></div>
-          <div className="mini-row"><span><i className="status-dot amber" />Repeat order</span><strong>{orders.length ? Math.round(repeat / orders.length * 100) : 0}%</strong></div>
+          <div className="mini-row"><span><i className="status-dot amber" />Repeat order</span><strong>{todaysOrders.length ? Math.round(repeat / todaysOrders.length * 100) : 0}%</strong></div>
         </section>
       </div>
     </div>
@@ -375,37 +405,58 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
   const [busy, setBusy] = useState(false);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [search, setSearch] = useState("");
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [selectedServiceIndex, setSelectedServiceIndex] = useState(0);
   const [addingLookup, setAddingLookup] = useState<"campuses" | "majors" | null>(null);
   const [lookupName, setLookupName] = useState("");
   const [error, setError] = useState("");
+  const whatsappRef = useRef<HTMLInputElement | null>(null);
+  const serviceSearchRef = useRef<HTMLInputElement | null>(null);
+  const referralCodeRef = useRef<HTMLInputElement | null>(null);
   const normalizedWa = normalizeWhatsapp(whatsapp);
   const activeServices = data.services.filter(s => s.is_active);
   const subtotal = activeServices.reduce((sum, service) => sum + service.unit_price * (cart[service.id] || 0), 0);
-  const discountEligible = Boolean(referralResult?.discount_eligible);
+  const referralCheckKey = `${referralCode.trim().toUpperCase()}|${normalizedWa}|${subtotal}`;
+  const [validatedReferralKey, setValidatedReferralKey] = useState("");
+  const discountEligible = Boolean(referralResult?.discount_eligible) && validatedReferralKey === referralCheckKey;
   const cashbackAmount = Number(data.settings?.referrer_cashback ?? 10000);
   const discountAmount = discountEligible ? Number(data.settings?.friend_discount ?? 5000) : 0;
   const total = Math.max(0, subtotal - discountAmount);
 
   useEffect(() => {
     if (customer) return;
-    if (normalizedWa.length < 10 || !normalizedWa.startsWith("62")) return;
+    if (normalizedWa.length < 10 || !normalizedWa.startsWith("62")) { setLookupBusy(false); return; }
+    let cancelled = false;
     const timer = setTimeout(async () => {
       setLookupBusy(true);
       const { data: found } = await supabase!.from("customers").select("id,name,whatsapp,gopay_number,campus_id,major_id,referral_code").eq("whatsapp", normalizedWa).maybeSingle();
+      if (cancelled) return;
       if (found) {
         const c = found as Customer; setCustomer(c); setName(c.name); setCampusId(c.campus_id || ""); setMajorId(c.major_id || ""); setGopay(c.gopay_number || c.whatsapp); setLeadSource("Repeat Order"); setReferralCode(""); setReferralResult(null);
-      } else { setCustomer(null); setLeadSource("Referral (Teman)"); }
+      } else { setCustomer(null); setName(""); setCampusId(""); setMajorId(""); setGopay(""); setReferralCode(""); setReferralResult(null); setValidatedReferralKey(""); setLeadSource("Referral (Teman)"); }
       setLookupBusy(false);
     }, 350);
-    return () => clearTimeout(timer);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [normalizedWa, customer]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "F3" && !event.altKey && !event.ctrlKey && !event.metaKey) { event.preventDefault(); whatsappRef.current?.focus(); whatsappRef.current?.select(); }
+      else if (event.key === "F4" && !event.altKey && !event.ctrlKey && !event.metaKey) { event.preventDefault(); referralCodeRef.current?.focus(); referralCodeRef.current?.select(); }
+      else if (event.key === "F2" && !event.altKey && !event.ctrlKey && !event.metaKey) { event.preventDefault(); serviceSearchRef.current?.focus(); serviceSearchRef.current?.select(); setCatalogOpen(true); }
+      else if (event.key === "Enter" && event.ctrlKey && !event.altKey && !event.metaKey) { event.preventDefault(); void saveOrder(); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   async function validateReferral() {
     setReferralBusy(true); setError(""); setReferralResult(null);
+    setValidatedReferralKey("");
     const { data: result, error: rpcError } = await supabase!.rpc("validate_referral_code", {
       p_referral_code: referralCode.trim().toUpperCase(), p_customer_whatsapp: normalizedWa, p_subtotal: subtotal,
     });
-    if (rpcError) setError(rpcError.message); else setReferralResult(result as Record<string, unknown>);
+    if (rpcError) setError(rpcError.message); else { setReferralResult(result as Record<string, unknown>); setValidatedReferralKey(referralCheckKey); }
     setReferralBusy(false);
   }
 
@@ -421,6 +472,7 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
       if (!normalizedWa.startsWith("628") || normalizedWa.length < 10) throw new Error("Nomor WhatsApp harus valid dengan awalan 628.");
       if (!Object.values(cart).some(qty => qty > 0)) throw new Error("Tambahkan minimal satu layanan.");
       if (leadSource === "Referral (Teman)" && !referralCode.trim()) throw new Error("Masukkan kode referral teman.");
+      if (referralCode.trim() && validatedReferralKey !== referralCheckKey) throw new Error("Periksa kembali kode referral setelah mengubah WhatsApp atau layanan.");
       await onSave({
         customer: { name: name.trim(), whatsapp: normalizedWa, gopay_number: normalizeWhatsapp(gopay) || normalizedWa, campus_id: campusId || null, major_id: majorId || null },
         items: Object.entries(cart).filter(([, qty]) => qty > 0).map(([service_id, qty]) => ({ service_id, qty })),
@@ -443,13 +495,21 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
     { title: "PDF & File", services: activeServices.filter(s => ["Scan", "Edit Form PDF", "Pisah File", "Convert PDF ke Word"].includes(s.name)) },
     { title: "Pengetikan & Jurnal", services: activeServices.filter(s => ["Buat Jurnal", "Ubah 2 Kolom", "Ketik", "Typo"].includes(s.name)) },
   ];
+  const filteredServices = activeServices.filter(service => service.name.toLowerCase().includes(search.trim().toLowerCase()));
+
+  function addService(service: Service) {
+    setCart(previous => ({ ...previous, [service.id]: (previous[service.id] || 0) + 1 }));
+    setSearch(""); setCatalogOpen(false); setSelectedServiceIndex(0);
+    window.setTimeout(() => serviceSearchRef.current?.focus(), 0);
+  }
 
   return <>
     <div className="page-heading"><div><p className="eyebrow">INTAKE · KALKULATOR</p><h1>Order baru</h1><p className="subheading">Cari pelanggan, pilih layanan, hitung total.</p></div><div className="heading-tags"><span><ShieldCheck size={14} /> Harga live</span><span><Smartphone size={14} /> WhatsApp</span></div></div>
+    <div className="keyboard-guide" aria-label="Pintasan keyboard"><span>Keyboard:</span><kbd>F2</kbd> layanan <kbd>F3</kbd> WhatsApp <kbd>F4</kbd> referral <kbd>Ctrl+Enter</kbd> simpan order</div>
     <div className="pos-layout">
       <section className="pos-main">
         <div className="panel customer-panel"><div className="section-heading"><div className="section-number">01</div><div><h2>Data pelanggan</h2><p>Nomor WhatsApp mencari pelanggan secara otomatis.</p></div>{lookupBusy && <LoaderCircle className="spin muted-icon" size={18} />}</div>
-          <div className="form-grid form-grid-customer"><label className="field-span-2">Nomor WhatsApp<div className="input-icon-wrap"><Smartphone size={16} /><input value={whatsapp} onChange={e => { setWhatsapp(e.target.value); setCustomer(null); }} placeholder="08xx atau 628xx" inputMode="tel" /><span className="input-suffix">{customer ? "Pelanggan lama" : normalizedWa.length >= 10 ? "Pelanggan baru" : ""}</span></div></label>
+          <div className="form-grid form-grid-customer"><label className="field-span-2">Nomor WhatsApp<div className="input-icon-wrap"><Smartphone size={16} /><input ref={whatsappRef} autoFocus value={whatsapp} onChange={e => { setWhatsapp(e.target.value); setCustomer(null); setName(""); setCampusId(""); setMajorId(""); setGopay(""); setReferralResult(null); setValidatedReferralKey(""); }} placeholder="08xx atau 628xx" inputMode="tel" /><span className="input-suffix">{customer ? "Pelanggan lama" : normalizedWa.length >= 10 ? "Pelanggan baru" : ""}</span></div></label>
             <label>Nama pelanggan<input value={name} onChange={e => setName(e.target.value)} placeholder="Nama lengkap" /></label>
             <label>Nomor GoPay<input value={gopay} onChange={e => setGopay(e.target.value)} placeholder="Sama dengan WhatsApp" /></label>
             <div className="lookup-field"><label>Kampus<select value={campusId} onChange={e => setCampusId(e.target.value)}><option value="">Pilih kampus</option>{data.campuses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button onClick={() => { setAddingLookup("campuses"); setLookupName(""); }}>+ Tambah</button></div>
@@ -459,21 +519,28 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
           {addingLookup && <div className="inline-add"><input autoFocus value={lookupName} onChange={e => setLookupName(e.target.value)} placeholder={addingLookup === "campuses" ? "Nama kampus baru" : "Nama jurusan baru"} onKeyDown={e => { if (e.key === "Enter") void submitLookup(); }} /><Button variant="secondary" onClick={() => void submitLookup()}>Simpan</Button><Button variant="ghost" onClick={() => setAddingLookup(null)}><X size={15} /></Button></div>}
         </div>
 
-        <div className="panel service-panel"><div className="section-heading"><div className="section-number">02</div><div><h2>Pilih layanan</h2><p>Harga tersimpan sesuai daftar harga Ankidz Edit.</p></div><div className="service-search"><Search size={15} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari layanan" /></div></div>
-          {serviceGroups.map(group => { const services = group.services.filter(s => s.name.toLowerCase().includes(search.toLowerCase())); if (!services.length) return null; return <div className="service-group" key={group.title}><div className="group-label">{group.title}</div><div className="service-grid">{services.map(service => <div className={`service-card ${cart[service.id] ? "service-selected" : ""}`} key={service.id}><div className="service-card-top"><span className="service-dot" /><button className="service-add" onClick={() => setCart(prev => ({ ...prev, [service.id]: (prev[service.id] || 0) + 1 }))} title="Tambah layanan"><Plus size={15} /></button></div><strong>{service.name}</strong><div className="service-price">{idr(service.unit_price)} <span>/ {service.unit_label}</span></div><div className="service-counter"><button onClick={() => setCart(prev => ({ ...prev, [service.id]: Math.max(0, (prev[service.id] || 0) - 1) }))} disabled={!cart[service.id]}><Minus size={13} /></button><span>{cart[service.id] || 0}</span><button onClick={() => setCart(prev => ({ ...prev, [service.id]: (prev[service.id] || 0) + 1 }))}><Plus size={13} /></button></div></div>)}</div></div>; })}
+        <div className="panel service-panel"><div className="section-heading"><div className="section-number">02</div><div><h2>Pilih layanan</h2><p>Harga tersimpan sesuai daftar harga Ankidz Edit.</p></div><div className="service-search"><Search size={15} /><input id="service-search" ref={serviceSearchRef} value={search} onFocus={() => { if (search.trim()) setCatalogOpen(true); }} onBlur={() => window.setTimeout(() => setCatalogOpen(false), 140)} onChange={e => { setSearch(e.target.value); setSelectedServiceIndex(0); setCatalogOpen(Boolean(e.target.value.trim())); }} onKeyDown={e => {
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSearch(""); setCatalogOpen(false); }
+          else if (e.key === "ArrowDown" && filteredServices.length) { e.preventDefault(); setCatalogOpen(true); setSelectedServiceIndex(index => Math.min(index + 1, filteredServices.length - 1)); }
+          else if (e.key === "ArrowUp" && filteredServices.length) { e.preventDefault(); setCatalogOpen(true); setSelectedServiceIndex(index => Math.max(index - 1, 0)); }
+          else if (e.key === "Enter" && filteredServices.length) { e.preventDefault(); addService(filteredServices[selectedServiceIndex] || filteredServices[0]); }
+        }} placeholder="Cari layanan · Enter untuk tambah" autoComplete="off" /><kbd>F2</kbd>
+          {catalogOpen && search.trim() && <div className="service-dropdown" role="listbox" aria-label="Hasil pencarian layanan">{filteredServices.length ? filteredServices.map((service, index) => <button type="button" role="option" aria-selected={index === selectedServiceIndex} className={index === selectedServiceIndex ? "selected" : ""} key={service.id} onMouseEnter={() => setSelectedServiceIndex(index)} onMouseDown={event => event.preventDefault()} onClick={() => addService(service)}><span>{service.name}</span><small>{idr(service.unit_price)} / {service.unit_label}</small></button>) : <div className="service-dropdown-empty">Layanan tidak ditemukan.</div>}</div>}
+        </div></div>
+          {serviceGroups.map(group => { const services = group.services.filter(s => s.name.toLowerCase().includes(search.toLowerCase())); if (!services.length) return null; return <div className="service-group" key={group.title}><div className="group-label">{group.title}</div><div className="service-grid">{services.map(service => <div className={`service-card ${cart[service.id] ? "service-selected" : ""}`} key={service.id}><div className="service-card-top"><span className="service-dot" /><button className="service-add" onClick={() => addService(service)} title="Tambah layanan"><Plus size={15} /></button></div><strong>{service.name}</strong><div className="service-price">{idr(service.unit_price)} <span>/ {service.unit_label}</span></div><div className="service-counter"><button onClick={() => setCart(prev => ({ ...prev, [service.id]: Math.max(0, (prev[service.id] || 0) - 1) }))} disabled={!cart[service.id]} aria-label={`Kurangi ${service.name}`}><Minus size={13} /></button><input className="service-qty-input" type="number" min="0" step="any" aria-label={`Jumlah ${service.name}`} value={cart[service.id] || 0} onChange={e => { const qty = Math.max(0, Number(e.target.value) || 0); setCart(prev => ({ ...prev, [service.id]: qty })); }} /><button onClick={() => setCart(prev => ({ ...prev, [service.id]: (prev[service.id] || 0) + 1 }))} aria-label={`Tambah ${service.name}`}><Plus size={13} /></button></div></div>)}</div></div>; })}
           {!activeServices.length && <div className="empty-state">Daftar layanan belum tersedia. Terapkan migrasi database terlebih dahulu.</div>}
         </div>
 
         <div className="panel details-panel"><div className="section-heading"><div className="section-number">03</div><div><h2>Detail order</h2><p>Sumber pelanggan dan informasi tambahan.</p></div></div><div className="form-grid"><label>Sumber order<select value={leadSource} onChange={e => setLeadSource(e.target.value)}>{leadSources.map(source => <option key={source}>{source}</option>)}</select></label><label className="field-span-2">Catatan<textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Catatan untuk editor atau CS" rows={2} /></label></div></div>
       </section>
       <aside className="pos-aside"><div className="panel quote-card"><div className="quote-head"><div><span className="eyebrow">RINGKASAN</span><h2>Rincian order</h2></div><div className="quote-icon"><ShoppingBag size={18} /></div></div>
-          <div className="referral-box"><div className="referral-box-head"><div className="referral-badge"><Tag size={15} /></div><div><strong>Referral teman</strong><span>Diskon pelanggan baru Rp5.000</span></div></div><div className="referral-input-row"><input value={referralCode} onChange={e => { setReferralCode(e.target.value.toUpperCase()); setReferralResult(null); }} placeholder="Masukkan kode" disabled={Boolean(customer)} /><Button variant="secondary" onClick={() => void validateReferral()} disabled={referralBusy || !referralCode.trim() || Boolean(customer)}>{referralBusy ? <LoaderCircle className="spin" size={15} /> : "Cek"}</Button></div>{customer && <div className="tiny-warning">Pelanggan lama tidak memenuhi diskon order pertama.</div>}{referralResult && <div className={`ref-check ${discountEligible ? "valid" : "invalid"}`}>{discountEligible ? <CheckCircle2 size={14} /> : <X size={14} />}<span>{String(referralResult.message || (discountEligible ? "Kode valid. Diskon dan cashback akan dihitung." : "Kode tidak memenuhi syarat."))}</span></div>}<small>Minimum subtotal {idr(data.settings?.mov_amount ?? 40000)}. Cashback referrer {idr(cashbackAmount)} setelah order selesai.</small></div>
+          <div className="referral-box"><div className="referral-box-head"><div className="referral-badge"><Tag size={15} /></div><div><strong>Referral teman</strong><span>Diskon pelanggan baru {idr(data.settings?.friend_discount ?? 5000)}</span></div></div><div className="referral-input-row"><input id="referral-code" ref={referralCodeRef} value={referralCode} onChange={e => { setReferralCode(e.target.value.toUpperCase()); setReferralResult(null); setValidatedReferralKey(""); }} placeholder="Masukkan kode" disabled={Boolean(customer)} /><Button variant="secondary" onClick={() => void validateReferral()} disabled={referralBusy || !referralCode.trim() || Boolean(customer)}>{referralBusy ? <LoaderCircle className="spin" size={15} /> : "Cek"}</Button></div>{customer && <div className="tiny-warning">Pelanggan lama tidak memenuhi diskon order pertama.</div>}{referralResult && <div className={`ref-check ${discountEligible ? "valid" : "invalid"}`}>{discountEligible ? <CheckCircle2 size={14} /> : <X size={14} />}<span>{String(referralResult.message || (discountEligible ? "Kode valid. Diskon dan cashback akan dihitung." : "Kode tidak memenuhi syarat."))}</span></div>}{referralResult && !discountEligible && validatedReferralKey !== referralCheckKey && <div className="tiny-warning">WhatsApp atau layanan berubah. Periksa ulang kode referral.</div>}<small>Minimum subtotal {idr(data.settings?.mov_amount ?? 40000)}. Cashback referrer {idr(cashbackAmount)} setelah order selesai.</small></div>
           <div className="quote-lines">{activeServices.filter(s => cart[s.id]).map(s => <div className="quote-line" key={s.id}><div><span>{s.name}</span><small>{cart[s.id]} × {idr(s.unit_price)}</small></div><strong>{idr(cart[s.id] * s.unit_price)}</strong></div>)}{!subtotal && <div className="quote-empty">Pilih layanan untuk mulai menghitung.</div>}</div>
           <div className="quote-total"><div><span>Subtotal</span><strong>{idr(subtotal)}</strong></div>{discountAmount > 0 && <div className="discount-line"><span>Diskon referral</span><strong>-{idr(discountAmount)}</strong></div>}<div className="total-line"><span>Total tagihan</span><strong>{idr(total)}</strong></div></div>
           <div className="cashback-hint"><Wallet size={15} /><span>{discountEligible ? `Referrer menerima ${idr(cashbackAmount)} cashback setelah pesanan selesai.` : "Cashback referral muncul setelah kode valid dan syarat minimum terpenuhi."}</span></div>
           {error && <div className="form-error">{error}</div>}
           {referralCode && referralResult && !customer && <Button variant="secondary" className="lead-save" onClick={() => void recordLead()} disabled={!referralResult.code_valid || !name || !normalizedWa}><Users size={15} /> Catat prospek referral</Button>}
-          <Button className="save-order" onClick={() => void saveOrder()} disabled={busy || subtotal === 0}>{busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />} Simpan order <ArrowRight size={16} /></Button>
+          <Button className="save-order" onClick={() => void saveOrder()} disabled={busy || subtotal === 0} title="Simpan order · Ctrl+Enter">{busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />} Simpan order <kbd>Ctrl+Enter</kbd><ArrowRight size={16} /></Button>
           <div className="quote-foot"><ShieldCheck size={14} /> Perhitungan referral divalidasi ulang di database.</div>
         </div>
         <div className="side-tip"><div className="tip-icon"><MessageCircle size={17} /></div><div><strong>Alur WhatsApp</strong><p>Simpan order, kirim preview ber-watermark, lalu tandai lunas setelah pembayaran 100% diterima.</p></div></div>
@@ -491,7 +558,7 @@ function Orders({ data, onPreview, onDeliver, onRevision }: { data: WorkspaceDat
     return matchesStatus && haystack.includes(search.toLowerCase());
   });
   return <><div className="page-heading"><div><p className="eyebrow">ORDER MANAGEMENT</p><h1>Pipeline order</h1><p className="subheading">Pantau progress, pembayaran, dan masa garansi revisi.</p></div><div className="heading-tags"><span><Clock3 size={14} />{filtered.length} order</span></div></div>
-    <div className="panel order-panel"><div className="order-toolbar"><div className="filter-tabs"><button className={filter === "all" ? "selected" : ""} onClick={() => setFilter("all")}>Semua <b>{data.orders.length}</b></button>{(["in_progress", "preview_sent", "paid_and_delivered"] as OrderStatus[]).map(status => <button key={status} className={filter === status ? "selected" : ""} onClick={() => setFilter(status)}>{statusLabels[status]} <b>{data.orders.filter(o => o.status === status).length}</b></button>)}</div><div className="table-search"><Search size={15} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari order, WA, kampus" /></div></div>
+    <div className="panel order-panel"><div className="order-toolbar"><div className="filter-tabs"><button className={filter === "all" ? "selected" : ""} onClick={() => setFilter("all")}>Semua <b>{data.orders.length}</b></button>{(["in_progress", "preview_sent", "paid_and_delivered"] as OrderStatus[]).map(status => <button key={status} className={filter === status ? "selected" : ""} onClick={() => setFilter(status)}>{statusLabels[status]} <b>{data.orders.filter(o => o.status === status).length}</b></button>)}</div><div className="table-search"><Search size={15} /><input id="order-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari order, WA, kampus" /></div></div>
       <OrderTable orders={filtered} onPreview={onPreview} onDeliver={onDeliver} onRevision={onRevision} />
       {!filtered.length && <div className="empty-state">Belum ada order yang cocok dengan filter ini.</div>}
     </div></>;

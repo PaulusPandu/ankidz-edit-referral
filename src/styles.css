@@ -22,3 +22,21 @@
 .auth-recovery:disabled{cursor:wait;opacity:.6}
 .auth-notice{margin-top:9px;border:1px solid #deebe0;border-radius:7px;background:#f1f7f1;color:#426450;padding:9px;font-size:10px;line-height:1.45}
 @media(max-width:430px){.metric-card>strong{font-size:14px}.metric-helper{font-size:8px}.payout-summary>div:last-child{display:none}.payout-summary-divider{display:none}.page-heading h1{font-size:20px}.customer-panel,.service-panel,.details-panel{padding:13px}.section-heading{gap:9px}.data-table td,.data-table th{padding-left:8px;padding-right:8px}}
+
+/* Keyboard-first cashier flow */
+.nav-shortcut{margin-left:auto;padding:2px 5px;border:1px solid #e5ebe6;border-radius:5px;background:#fff;color:#8b978f;font:600 8px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap}
+.nav-item.active .nav-shortcut{border-color:#d3e4d7;background:#f5faf6;color:#4b785b}
+.keyboard-guide{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:-10px 0 14px;padding:8px 11px;border:1px solid #e7ede8;border-radius:8px;background:#f8faf8;color:#718078;font-size:9px}
+.keyboard-guide>span{font-weight:700;color:#4e5e54;margin-right:2px}
+.keyboard-guide kbd,.save-order kbd{padding:3px 5px;border:1px solid #dfe7e0;border-radius:5px;background:#fff;color:#587262;font:600 8px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap}
+.service-search{position:relative}
+.service-dropdown{position:absolute;z-index:12;top:calc(100% + 5px);left:0;right:0;max-height:250px;overflow:auto;padding:4px;border:1px solid #dfe8e1;border-radius:9px;background:#fff;box-shadow:0 12px 28px #1835241a}
+.service-dropdown button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 9px;border:0;border-radius:6px;background:transparent;color:#425249;text-align:left;font-family:inherit;font-size:10px;font-weight:500;cursor:pointer}
+.service-dropdown button:hover,.service-dropdown button.selected{background:#edf5ef;color:#255c3e}
+.service-dropdown button small{color:#86968b;font-size:8px;white-space:nowrap}
+.service-dropdown-empty{padding:12px 9px;color:#87948c;font-size:9px}
+.service-qty-input{width:50px;height:25px;padding:2px 4px;border:1px solid #e5eae5;border-radius:6px;background:#fff;color:#34463d;text-align:center;font:650 10px ui-monospace,SFMono-Regular,Consolas,monospace}
+.service-qty-input:focus{border-color:#8fb59a;outline:2px solid #dbeadf}
+.save-order kbd{margin-left:auto;border-color:#43805b;background:#316f50;color:#fff}
+:where(button,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #4c9a6b;outline-offset:2px}
+@media(max-width:720px){.nav-shortcut{font-size:7px}.keyboard-guide{font-size:8px;gap:5px}.service-dropdown{max-height:190px}}
