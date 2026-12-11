@@ -6,7 +6,7 @@ import {
   CircleDollarSign, Clipboard, Clock3, CreditCard, FileCheck2,
   FileText, GraduationCap, LayoutDashboard, LoaderCircle, LogOut, MessageCircle,
   Plus, RefreshCw, Search, Settings2, ShieldCheck, ShoppingBag,
-  Smartphone, Sparkles, Tag, Users, Wallet, X,
+  Smartphone, Sparkles, Sun, Moon, Tag, Users, Wallet, X,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { hasSupabaseConfig, supabase } from "./lib/supabase";
@@ -32,10 +32,25 @@ function Button({ children, variant = "primary", className = "", ...props }: {
   return <button className={`button button-${variant} ${className}`} {...props}>{children}</button>;
 }
 
+type Theme = "dark" | "light";
+
+function ThemeToggle({ theme, onToggle, className = "" }: { theme: Theme; onToggle: () => void; className?: string }) {
+  const label = theme === "dark" ? "Mode terang" : "Mode gelap";
+  const Icon = theme === "dark" ? Sun : Moon;
+  return <button type="button" className={`theme-toggle ${className}`} onClick={onToggle} aria-label={`Aktifkan ${label.toLowerCase()}`} title={label}><Icon size={16} /><span>{label}</span></button>;
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [theme, setTheme] = useState<Theme>(() => window.localStorage.getItem("ankidz-pos-theme") === "light" ? "light" : "dark");
   const [passwordSetup, setPasswordSetup] = useState(() => /(?:^|&)type=(?:invite|recovery)(?:&|$)/.test(window.location.hash.replace(/^#/, "")));
+  const toggleTheme = () => setTheme(current => current === "dark" ? "light" : "dark");
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#101713" : "#f4f6f3");
+    window.localStorage.setItem("ankidz-pos-theme", theme);
+  }, [theme]);
   useEffect(() => {
     if (!supabase) { setAuthLoading(false); return; }
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthLoading(false); });
@@ -48,18 +63,18 @@ export default function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  if (!hasSupabaseConfig || !supabase) return <SetupNotice />;
+  if (!hasSupabaseConfig || !supabase) return <SetupNotice theme={theme} onToggleTheme={toggleTheme} />;
   if (authLoading) return <div className="center-screen"><LoaderCircle className="spin" size={28} /></div>;
-  if (passwordSetup) return <PasswordSetup hasSession={Boolean(session)} onDone={() => {
+  if (passwordSetup) return <PasswordSetup theme={theme} onToggleTheme={toggleTheme} hasSession={Boolean(session)} onDone={() => {
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
     setPasswordSetup(false);
   }} />;
-  if (!session) return <SignIn />;
-  return <StaffConsole session={session} />;
+  if (!session) return <SignIn theme={theme} onToggleTheme={toggleTheme} />;
+  return <StaffConsole session={session} theme={theme} onToggleTheme={toggleTheme} />;
 }
 
-function SetupNotice() {
-  return <div className="center-screen setup-screen"><div className="setup-card">
+function SetupNotice({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
+  return <div className="center-screen setup-screen"><ThemeToggle theme={theme} onToggle={onToggleTheme} className="auth-theme-toggle" /><div className="setup-card">
     <div className="brand-mark"><BookOpenCheck size={22} /></div>
     <p className="eyebrow">ANKIDZ EDIT · POS</p><h1>Hubungkan database</h1>
     <p>Isi <code>VITE_SUPABASE_URL</code> dan <code>VITE_SUPABASE_ANON_KEY</code> pada file lokal atau environment Cloudflare Pages, lalu muat ulang aplikasi.</p>
@@ -67,7 +82,7 @@ function SetupNotice() {
   </div></div>;
 }
 
-function SignIn() {
+function SignIn({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,10 +102,10 @@ function SignIn() {
     else setNotice("Jika akun tersedia, tautan pengaturan kata sandi akan dikirim ke email tersebut.");
     setBusy(false);
   }
-  return <div className="auth-screen"><div className="auth-brand">
+  return <div className="auth-screen"><div className="auth-header"><div className="auth-brand">
     <div className="brand-mark"><BookOpenCheck size={22} /></div>
     <div><strong>Ankidz Edit</strong><span>Operations workspace</span></div>
-  </div><div className="auth-layout">
+  </div><ThemeToggle theme={theme} onToggle={onToggleTheme} /></div><div className="auth-layout">
     <div className="auth-story"><div className="story-tag"><Sparkles size={14} /> Ruang kerja operasional</div>
       <h1>Semua order,<br /><em>satu alur.</em></h1>
       <p>Kelola pesanan, referral pelanggan, pembayaran, dan revisi dari satu tempat.</p>
@@ -108,7 +123,7 @@ function SignIn() {
   </div><div className="auth-bottom">Ankidz Edit <span>·</span> POS & Cashback Referral</div></div>;
 }
 
-function PasswordSetup({ hasSession, onDone }: { hasSession: boolean; onDone: () => void }) {
+function PasswordSetup({ hasSession, onDone, theme, onToggleTheme }: { hasSession: boolean; onDone: () => void; theme: Theme; onToggleTheme: () => void }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -125,9 +140,9 @@ function PasswordSetup({ hasSession, onDone }: { hasSession: boolean; onDone: ()
     else setSuccess(true);
     setBusy(false);
   }
-  return <div className="auth-screen"><div className="auth-brand">
+  return <div className="auth-screen"><div className="auth-header"><div className="auth-brand">
     <div className="brand-mark"><BookOpenCheck size={22} /></div><div><strong>Ankidz Edit</strong><span>Operations workspace</span></div>
-  </div><div className="auth-layout auth-layout-single"><form className="auth-card" onSubmit={submit}>
+  </div><ThemeToggle theme={theme} onToggle={onToggleTheme} /></div><div className="auth-layout auth-layout-single"><form className="auth-card" onSubmit={submit}>
     <div className="auth-card-head"><div className="auth-icon"><ShieldCheck size={20} /></div><h2>{success ? "Kata sandi tersimpan" : "Atur kata sandi"}</h2>
       <p>{success ? "Gunakan kata sandi baru untuk masuk ke POS Ankidz Edit." : "Buat kata sandi pribadi untuk akun staf Anda."}</p></div>
     {!success && <>
@@ -147,7 +162,7 @@ type PageKey = "dashboard" | "pos" | "orders" | "cashback" | "analytics" | "sett
 type WorkspaceData = { services: Service[]; settings: AppSettings | null; campuses: Lookup[]; majors: Lookup[]; customers: Customer[]; orders: Order[]; leads: ReferralLead[] };
 type ReferralLead = { id: string; prospect_name: string; prospect_whatsapp: string; referral_code: string; status: string; created_at: string; order_id: string | null; referrer_customer_id: string };
 
-function StaffConsole({ session }: { session: Session }) {
+function StaffConsole({ session, theme, onToggleTheme }: { session: Session; theme: Theme; onToggleTheme: () => void }) {
   const [page, setPage] = useState<PageKey>("dashboard");
   const [data, setData] = useState<WorkspaceData>({ services: [], settings: null, campuses: [], majors: [], customers: [], orders: [], leads: [] });
   const [staffRole, setStaffRole] = useState("staff");
@@ -319,7 +334,7 @@ function StaffConsole({ session }: { session: Session }) {
       <div className="side-bottom"><div className="online-status"><span /> Database tersambung</div><div className="user-chip"><div className="avatar">{staffName.split(" ").map(x => x[0]).slice(0, 2).join("").toUpperCase()}</div><div className="user-meta"><strong>{staffName}</strong><span>{staffRole}</span></div><button title="Keluar" onClick={() => void supabase!.auth.signOut()}><LogOut size={16} /></button></div></div>
     </aside>
     {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Tutup menu" />}
-    <main className="main-area"><header className="topbar"><button className="mobile-toggle" onClick={() => setMobileMenu(true)}><Clipboard size={18} /></button><div className="breadcrumbs"><span>Workspace</span><span>/</span><strong>{pageTitle}</strong></div><div className="topbar-right"><div className="date-chip"><CalendarClock size={15} />{new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "2-digit", month: "long" }).format(new Date())}</div><button className="refresh-btn" onClick={() => void refresh()} title="Muat ulang"><RefreshCw size={16} /></button><div className="avatar avatar-small">{staffName.slice(0, 1).toUpperCase()}</div></div></header>
+    <main className="main-area"><header className="topbar"><button className="mobile-toggle" onClick={() => setMobileMenu(true)}><Clipboard size={18} /></button><div className="breadcrumbs"><span>Workspace</span><span>/</span><strong>{pageTitle}</strong></div><div className="topbar-right"><ThemeToggle theme={theme} onToggle={onToggleTheme} /><div className="date-chip"><CalendarClock size={15} />{new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "2-digit", month: "long" }).format(new Date())}</div><button className="refresh-btn" onClick={() => void refresh()} title="Muat ulang"><RefreshCw size={16} /></button><div className="avatar avatar-small">{staffName.slice(0, 1).toUpperCase()}</div></div></header>
       {loadError && <div className="inline-error"><X size={15} />{loadError}<button onClick={() => void refresh()}>Coba lagi</button></div>}
       <div className="page-content">
         {page === "dashboard" && <Dashboard data={data} onNewOrder={() => setPage("pos")} onOpenOrders={() => setPage("orders")} onOpenCashback={() => setPage("cashback")} />}
