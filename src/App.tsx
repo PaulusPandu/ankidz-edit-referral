@@ -5,7 +5,7 @@ import {
   BookOpenCheck, Building2, CalendarClock, Check, CheckCircle2, ChevronDown,
   CircleDollarSign, Clipboard, Clock3, CreditCard, FileCheck2,
   FileText, GraduationCap, LayoutDashboard, LoaderCircle, LogOut, MessageCircle,
-  Minus, Plus, RefreshCw, Search, Settings2, ShieldCheck, ShoppingBag,
+  Plus, RefreshCw, Search, Settings2, ShieldCheck, ShoppingBag,
   Smartphone, Sparkles, Tag, Users, Wallet, X,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
@@ -19,7 +19,7 @@ const statusLabels: Record<OrderStatus, string> = {
   paid_and_delivered: "Paid & Delivered",
 };
 const leadSources = [
-  "Repeat Order", "Referral (Teman)", "Ankidz Print Pamulang", "Ankidz Print Pakuan",
+  "WhatsApp", "Repeat Order", "Referral (Teman)", "Ankidz Print Pamulang", "Ankidz Print Pakuan",
   "Ankidz Print Bogor", "Ankidz Print Depok", "Instagram", "TikTok", "Google",
   "Shopee", "Tokopedia", "Lainnya",
 ];
@@ -396,8 +396,9 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
   const [campusId, setCampusId] = useState("");
   const [majorId, setMajorId] = useState("");
   const [gopay, setGopay] = useState("");
-  const [leadSource, setLeadSource] = useState("Referral (Teman)");
+  const [leadSource, setLeadSource] = useState("WhatsApp");
   const [referralCode, setReferralCode] = useState("");
+  const [referralOpen, setReferralOpen] = useState(false);
   const [referralResult, setReferralResult] = useState<Record<string, unknown> | null>(null);
   const [referralBusy, setReferralBusy] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -433,7 +434,7 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
       if (cancelled) return;
       if (found) {
         const c = found as Customer; setCustomer(c); setName(c.name); setCampusId(c.campus_id || ""); setMajorId(c.major_id || ""); setGopay(c.gopay_number || c.whatsapp); setLeadSource("Repeat Order"); setReferralCode(""); setReferralResult(null);
-      } else { setCustomer(null); setName(""); setCampusId(""); setMajorId(""); setGopay(""); setReferralCode(""); setReferralResult(null); setValidatedReferralKey(""); setLeadSource("Referral (Teman)"); }
+      } else { setCustomer(null); setName(""); setCampusId(""); setMajorId(""); setGopay(""); setReferralCode(""); setReferralResult(null); setValidatedReferralKey(""); setLeadSource("WhatsApp"); }
       setLookupBusy(false);
     }, 350);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -489,12 +490,6 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
     catch (e) { setError((e as Error).message); }
   }
 
-  const serviceGroups = [
-    { title: "Format Dokumen", services: activeServices.filter(s => ["Ukuran Kertas + Margin", "Nomor Halaman", "Font + Spasi + Paragraf", "Hapus Section", "Penghapusan Karakter"].includes(s.name)) },
-    { title: "Daftar & Referensi", services: activeServices.filter(s => s.name.startsWith("Daftar ") || s.name === "Referensi Daftar Pustaka") },
-    { title: "PDF & File", services: activeServices.filter(s => ["Scan", "Edit Form PDF", "Pisah File", "Convert PDF ke Word"].includes(s.name)) },
-    { title: "Pengetikan & Jurnal", services: activeServices.filter(s => ["Buat Jurnal", "Ubah 2 Kolom", "Ketik", "Typo"].includes(s.name)) },
-  ];
   const filteredServices = activeServices.filter(service => service.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   function addService(service: Service) {
@@ -504,22 +499,20 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
   }
 
   return <>
-    <div className="page-heading"><div><p className="eyebrow">INTAKE · KALKULATOR</p><h1>Order baru</h1><p className="subheading">Cari pelanggan, pilih layanan, hitung total.</p></div><div className="heading-tags"><span><ShieldCheck size={14} /> Harga live</span><span><Smartphone size={14} /> WhatsApp</span></div></div>
-    <div className="keyboard-guide" aria-label="Pintasan keyboard"><span>Keyboard:</span><kbd>F2</kbd> layanan <kbd>F3</kbd> WhatsApp <kbd>F4</kbd> referral <kbd>Ctrl+Enter</kbd> simpan order</div>
-    <div className="pos-layout">
-      <section className="pos-main">
-        <div className="panel customer-panel"><div className="section-heading"><div className="section-number">01</div><div><h2>Data pelanggan</h2><p>Nomor WhatsApp mencari pelanggan secara otomatis.</p></div>{lookupBusy && <LoaderCircle className="spin muted-icon" size={18} />}</div>
-          <div className="form-grid form-grid-customer"><label className="field-span-2">Nomor WhatsApp<div className="input-icon-wrap"><Smartphone size={16} /><input ref={whatsappRef} autoFocus value={whatsapp} onChange={e => { setWhatsapp(e.target.value); setCustomer(null); setName(""); setCampusId(""); setMajorId(""); setGopay(""); setReferralResult(null); setValidatedReferralKey(""); }} placeholder="08xx atau 628xx" inputMode="tel" /><span className="input-suffix">{customer ? "Pelanggan lama" : normalizedWa.length >= 10 ? "Pelanggan baru" : ""}</span></div></label>
-            <label>Nama pelanggan<input value={name} onChange={e => setName(e.target.value)} placeholder="Nama lengkap" /></label>
-            <label>Nomor GoPay<input value={gopay} onChange={e => setGopay(e.target.value)} placeholder="Sama dengan WhatsApp" /></label>
-            <div className="lookup-field"><label>Kampus<select value={campusId} onChange={e => setCampusId(e.target.value)}><option value="">Pilih kampus</option>{data.campuses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button onClick={() => { setAddingLookup("campuses"); setLookupName(""); }}>+ Tambah</button></div>
-            <div className="lookup-field"><label>Jurusan<select value={majorId} onChange={e => setMajorId(e.target.value)}><option value="">Pilih jurusan</option>{data.majors.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label><button onClick={() => { setAddingLookup("majors"); setLookupName(""); }}>+ Tambah</button></div>
-          </div>
-          {customer && <div className="known-customer"><CheckCircle2 size={15} /><span>Pelanggan terdaftar</span><b>{customer.referral_code || "Kode referral dibuat setelah order selesai"}</b></div>}
-          {addingLookup && <div className="inline-add"><input autoFocus value={lookupName} onChange={e => setLookupName(e.target.value)} placeholder={addingLookup === "campuses" ? "Nama kampus baru" : "Nama jurusan baru"} onKeyDown={e => { if (e.key === "Enter") void submitLookup(); }} /><Button variant="secondary" onClick={() => void submitLookup()}>Simpan</Button><Button variant="ghost" onClick={() => setAddingLookup(null)}><X size={15} /></Button></div>}
-        </div>
+    <div className="page-heading sheet-page-heading"><div><p className="eyebrow">ANKIDZ EDIT · KASIR</p><h1>Order baru</h1><p className="subheading">Isi pelanggan, masukkan layanan, lalu simpan.</p></div><div className="heading-tags"><span><ShieldCheck size={14} /> Harga otomatis</span><span><Smartphone size={14} /> WhatsApp</span></div></div>
+    <div className="keyboard-guide sheet-keyboard-guide" aria-label="Pintasan keyboard"><span>Keyboard</span><kbd>F3</kbd> WhatsApp <kbd>F2</kbd> tambah layanan <kbd>F4</kbd> kode referral <kbd>Ctrl+Enter</kbd> simpan</div>
+    <section className="panel order-sheet">
+      <div className="sheet-customer-grid">
+        <label>WhatsApp<div className="input-icon-wrap"><Smartphone size={16} /><input ref={whatsappRef} autoFocus value={whatsapp} onChange={e => { setWhatsapp(e.target.value); setCustomer(null); setName(""); setCampusId(""); setMajorId(""); setGopay(""); setReferralResult(null); setValidatedReferralKey(""); }} placeholder="08xx atau 628xx" inputMode="tel" /><span className="input-suffix">{lookupBusy ? "Mencari…" : customer ? "Pelanggan lama" : normalizedWa.length >= 10 ? "Pelanggan baru" : ""}</span></div></label>
+        <label>Nama pelanggan<input value={name} onChange={e => setName(e.target.value)} placeholder="Nama lengkap" /></label>
+        <div className="lookup-field sheet-lookup"><label>Institusi / kampus<select value={campusId} onChange={e => setCampusId(e.target.value)}><option value="">Pilih kampus</option>{data.campuses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button title="Tambah kampus" onClick={() => { setAddingLookup("campuses"); setLookupName(""); }}>+ Tambah</button></div>
+        <div className="lookup-field sheet-lookup"><label>Jurusan<select value={majorId} onChange={e => setMajorId(e.target.value)}><option value="">Pilih jurusan</option>{data.majors.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label><button title="Tambah jurusan" onClick={() => { setAddingLookup("majors"); setLookupName(""); }}>+ Tambah</button></div>
+        <label>Lead<select value={leadSource} onChange={e => { setLeadSource(e.target.value); if (e.target.value === "Referral (Teman)") setReferralOpen(true); }}>{leadSources.map(source => <option key={source}>{source}</option>)}</select></label>
+      </div>
+      {customer && <div className="known-customer sheet-known"><CheckCircle2 size={15} /><span>Pelanggan terdaftar</span><b>{customer.referral_code || "Kode referral dibuat setelah order selesai"}</b></div>}
+      {addingLookup && <div className="inline-add sheet-inline-add"><input autoFocus value={lookupName} onChange={e => setLookupName(e.target.value)} placeholder={addingLookup === "campuses" ? "Nama kampus baru" : "Nama jurusan baru"} onKeyDown={e => { if (e.key === "Enter") void submitLookup(); }} /><Button variant="secondary" onClick={() => void submitLookup()}>Simpan</Button><Button variant="ghost" onClick={() => setAddingLookup(null)}><X size={15} /></Button></div>}
 
-        <div className="panel service-panel"><div className="section-heading"><div className="section-number">02</div><div><h2>Pilih layanan</h2><p>Harga tersimpan sesuai daftar harga Ankidz Edit.</p></div><div className="service-search"><Search size={15} /><input id="service-search" ref={serviceSearchRef} value={search} onFocus={() => { if (search.trim()) setCatalogOpen(true); }} onBlur={() => window.setTimeout(() => setCatalogOpen(false), 140)} onChange={e => { setSearch(e.target.value); setSelectedServiceIndex(0); setCatalogOpen(Boolean(e.target.value.trim())); }} onKeyDown={e => {
+      <div className="sheet-service-toolbar"><div><h2>Daftar layanan</h2><p>Harga satuan mengikuti daftar harga tersimpan.</p></div><div className="service-search"><Search size={15} /><input id="service-search" ref={serviceSearchRef} value={search} onFocus={() => { if (search.trim()) setCatalogOpen(true); }} onBlur={() => window.setTimeout(() => setCatalogOpen(false), 140)} onChange={e => { setSearch(e.target.value); setSelectedServiceIndex(0); setCatalogOpen(Boolean(e.target.value.trim())); }} onKeyDown={e => {
           if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSearch(""); setCatalogOpen(false); }
           else if (e.key === "ArrowDown" && filteredServices.length) { e.preventDefault(); setCatalogOpen(true); setSelectedServiceIndex(index => Math.min(index + 1, filteredServices.length - 1)); }
           else if (e.key === "ArrowUp" && filteredServices.length) { e.preventDefault(); setCatalogOpen(true); setSelectedServiceIndex(index => Math.max(index - 1, 0)); }
@@ -527,25 +520,20 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
         }} placeholder="Cari layanan · Enter untuk tambah" autoComplete="off" /><kbd>F2</kbd>
           {catalogOpen && search.trim() && <div className="service-dropdown" role="listbox" aria-label="Hasil pencarian layanan">{filteredServices.length ? filteredServices.map((service, index) => <button type="button" role="option" aria-selected={index === selectedServiceIndex} className={index === selectedServiceIndex ? "selected" : ""} key={service.id} onMouseEnter={() => setSelectedServiceIndex(index)} onMouseDown={event => event.preventDefault()} onClick={() => addService(service)}><span>{service.name}</span><small>{idr(service.unit_price)} / {service.unit_label}</small></button>) : <div className="service-dropdown-empty">Layanan tidak ditemukan.</div>}</div>}
         </div></div>
-          {serviceGroups.map(group => { const services = group.services.filter(s => s.name.toLowerCase().includes(search.toLowerCase())); if (!services.length) return null; return <div className="service-group" key={group.title}><div className="group-label">{group.title}</div><div className="service-grid">{services.map(service => <div className={`service-card ${cart[service.id] ? "service-selected" : ""}`} key={service.id}><div className="service-card-top"><span className="service-dot" /><button className="service-add" onClick={() => addService(service)} title="Tambah layanan"><Plus size={15} /></button></div><strong>{service.name}</strong><div className="service-price">{idr(service.unit_price)} <span>/ {service.unit_label}</span></div><div className="service-counter"><button onClick={() => setCart(prev => ({ ...prev, [service.id]: Math.max(0, (prev[service.id] || 0) - 1) }))} disabled={!cart[service.id]} aria-label={`Kurangi ${service.name}`}><Minus size={13} /></button><input className="service-qty-input" type="number" min="0" step="any" aria-label={`Jumlah ${service.name}`} value={cart[service.id] || 0} onChange={e => { const qty = Math.max(0, Number(e.target.value) || 0); setCart(prev => ({ ...prev, [service.id]: qty })); }} /><button onClick={() => setCart(prev => ({ ...prev, [service.id]: (prev[service.id] || 0) + 1 }))} aria-label={`Tambah ${service.name}`}><Plus size={13} /></button></div></div>)}</div></div>; })}
-          {!activeServices.length && <div className="empty-state">Daftar layanan belum tersedia. Terapkan migrasi database terlebih dahulu.</div>}
-        </div>
+      <div className="sheet-table-wrap"><table className="sheet-table"><thead><tr><th>Layanan</th><th>Jumlah</th><th>Harga satuan</th><th>Subtotal</th><th aria-label="Hapus" /></tr></thead><tbody>
+        {activeServices.filter(service => (cart[service.id] || 0) > 0).map(service => <tr key={service.id}><td><strong>{service.name}</strong><small>Per {service.unit_label}</small></td><td><input className="sheet-qty" type="number" min="0" step="any" aria-label={`Jumlah ${service.name}`} value={cart[service.id]} onChange={e => { const qty = Math.max(0, Number(e.target.value) || 0); setCart(prev => ({ ...prev, [service.id]: qty })); }} onFocus={e => e.currentTarget.select()} /></td><td>{idr(service.unit_price)}</td><td className="sheet-line-total">{idr(service.unit_price * cart[service.id])}</td><td><button className="sheet-remove" title={`Hapus ${service.name}`} aria-label={`Hapus ${service.name}`} onClick={() => setCart(prev => ({ ...prev, [service.id]: 0 }))}><X size={16} /></button></td></tr>)}
+        {!Object.values(cart).some(qty => qty > 0) && <tr className="sheet-empty-row"><td colSpan={5}>Cari nama layanan di atas, lalu tekan Enter untuk menambahkan.</td></tr>}
+      </tbody></table></div>
 
-        <div className="panel details-panel"><div className="section-heading"><div className="section-number">03</div><div><h2>Detail order</h2><p>Sumber pelanggan dan informasi tambahan.</p></div></div><div className="form-grid"><label>Sumber order<select value={leadSource} onChange={e => setLeadSource(e.target.value)}>{leadSources.map(source => <option key={source}>{source}</option>)}</select></label><label className="field-span-2">Catatan<textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Catatan untuk editor atau CS" rows={2} /></label></div></div>
-      </section>
-      <aside className="pos-aside"><div className="panel quote-card"><div className="quote-head"><div><span className="eyebrow">RINGKASAN</span><h2>Rincian order</h2></div><div className="quote-icon"><ShoppingBag size={18} /></div></div>
-          <div className="referral-box"><div className="referral-box-head"><div className="referral-badge"><Tag size={15} /></div><div><strong>Referral teman</strong><span>Diskon pelanggan baru {idr(data.settings?.friend_discount ?? 5000)}</span></div></div><div className="referral-input-row"><input id="referral-code" ref={referralCodeRef} value={referralCode} onChange={e => { setReferralCode(e.target.value.toUpperCase()); setReferralResult(null); setValidatedReferralKey(""); }} placeholder="Masukkan kode" disabled={Boolean(customer)} /><Button variant="secondary" onClick={() => void validateReferral()} disabled={referralBusy || !referralCode.trim() || Boolean(customer)}>{referralBusy ? <LoaderCircle className="spin" size={15} /> : "Cek"}</Button></div>{customer && <div className="tiny-warning">Pelanggan lama tidak memenuhi diskon order pertama.</div>}{referralResult && <div className={`ref-check ${discountEligible ? "valid" : "invalid"}`}>{discountEligible ? <CheckCircle2 size={14} /> : <X size={14} />}<span>{String(referralResult.message || (discountEligible ? "Kode valid. Diskon dan cashback akan dihitung." : "Kode tidak memenuhi syarat."))}</span></div>}{referralResult && !discountEligible && validatedReferralKey !== referralCheckKey && <div className="tiny-warning">WhatsApp atau layanan berubah. Periksa ulang kode referral.</div>}<small>Minimum subtotal {idr(data.settings?.mov_amount ?? 40000)}. Cashback referrer {idr(cashbackAmount)} setelah order selesai.</small></div>
-          <div className="quote-lines">{activeServices.filter(s => cart[s.id]).map(s => <div className="quote-line" key={s.id}><div><span>{s.name}</span><small>{cart[s.id]} × {idr(s.unit_price)}</small></div><strong>{idr(cart[s.id] * s.unit_price)}</strong></div>)}{!subtotal && <div className="quote-empty">Pilih layanan untuk mulai menghitung.</div>}</div>
-          <div className="quote-total"><div><span>Subtotal</span><strong>{idr(subtotal)}</strong></div>{discountAmount > 0 && <div className="discount-line"><span>Diskon referral</span><strong>-{idr(discountAmount)}</strong></div>}<div className="total-line"><span>Total tagihan</span><strong>{idr(total)}</strong></div></div>
-          <div className="cashback-hint"><Wallet size={15} /><span>{discountEligible ? `Referrer menerima ${idr(cashbackAmount)} cashback setelah pesanan selesai.` : "Cashback referral muncul setelah kode valid dan syarat minimum terpenuhi."}</span></div>
-          {error && <div className="form-error">{error}</div>}
-          {referralCode && referralResult && !customer && <Button variant="secondary" className="lead-save" onClick={() => void recordLead()} disabled={!referralResult.code_valid || !name || !normalizedWa}><Users size={15} /> Catat prospek referral</Button>}
-          <Button className="save-order" onClick={() => void saveOrder()} disabled={busy || subtotal === 0} title="Simpan order · Ctrl+Enter">{busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />} Simpan order <kbd>Ctrl+Enter</kbd><ArrowRight size={16} /></Button>
-          <div className="quote-foot"><ShieldCheck size={14} /> Perhitungan referral divalidasi ulang di database.</div>
-        </div>
-        <div className="side-tip"><div className="tip-icon"><MessageCircle size={17} /></div><div><strong>Alur WhatsApp</strong><p>Simpan order, kirim preview ber-watermark, lalu tandai lunas setelah pembayaran 100% diterima.</p></div></div>
-      </aside>
-    </div>
+      <details className="sheet-extra"><summary>Detail tambahan <span>Nomor GoPay dan catatan editor</span></summary><div className="sheet-extra-fields"><label>Nomor GoPay<input value={gopay} onChange={e => setGopay(e.target.value)} placeholder="Kosongkan jika sama dengan WhatsApp" /></label><label>Catatan<textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Catatan untuk editor atau CS" rows={2} /></label></div></details>
+
+      <details className="sheet-extra sheet-referral" open={referralOpen || leadSource === "Referral (Teman)"} onToggle={e => setReferralOpen(e.currentTarget.open)}><summary>Kode referral teman <span>Opsional · diskon pelanggan baru {idr(data.settings?.friend_discount ?? 5000)}</span></summary><div className="sheet-referral-body"><div className="referral-input-row"><input id="referral-code" ref={referralCodeRef} value={referralCode} onChange={e => { setReferralCode(e.target.value.toUpperCase()); setReferralResult(null); setValidatedReferralKey(""); }} placeholder="Masukkan kode referral" disabled={Boolean(customer)} /><Button variant="secondary" onClick={() => void validateReferral()} disabled={referralBusy || !referralCode.trim() || Boolean(customer)}>{referralBusy ? <LoaderCircle className="spin" size={15} /> : "Cek kode"}</Button></div>{customer && <div className="tiny-warning">Pelanggan lama tidak memenuhi diskon order pertama.</div>}{referralResult && <div className={`ref-check ${discountEligible ? "valid" : "invalid"}`}>{discountEligible ? <CheckCircle2 size={14} /> : <X size={14} />}<span>{String(referralResult.message || (discountEligible ? "Kode valid. Diskon dan cashback akan dihitung." : "Kode tidak memenuhi syarat."))}</span></div>}{referralResult && !discountEligible && validatedReferralKey !== referralCheckKey && <div className="tiny-warning">WhatsApp atau layanan berubah. Periksa ulang kode referral.</div>}<small>Minimum order {idr(data.settings?.mov_amount ?? 40000)} · Cashback referrer {idr(cashbackAmount)} setelah order selesai.</small></div></details>
+
+      {error && <div className="form-error">{error}</div>}
+      {referralCode && referralResult && !customer && <Button variant="secondary" className="lead-save" onClick={() => void recordLead()} disabled={!referralResult.code_valid || !name || !normalizedWa}><Users size={15} /> Catat prospek referral</Button>}
+      <div className="sheet-total-row"><div><span>Subtotal</span><strong>{idr(subtotal)}</strong>{discountAmount > 0 && <small>Diskon referral −{idr(discountAmount)}</small>}</div><div className="sheet-total"><span>Total</span><strong>{idr(total)}</strong></div><Button className="sheet-save" onClick={() => void saveOrder()} disabled={busy || subtotal === 0} title="Simpan order · Ctrl+Enter">{busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />} Hitung &amp; simpan <kbd>Ctrl+Enter</kbd></Button></div>
+      <div className="sheet-foot"><ShieldCheck size={14} /> Harga dan diskon referral diperiksa kembali saat order disimpan.</div>
+    </section>
   </>;
 }
 
