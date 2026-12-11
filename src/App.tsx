@@ -163,7 +163,7 @@ type WorkspaceData = { services: Service[]; settings: AppSettings | null; campus
 type ReferralLead = { id: string; prospect_name: string; prospect_whatsapp: string; referral_code: string; status: string; created_at: string; order_id: string | null; referrer_customer_id: string };
 
 function StaffConsole({ session, theme, onToggleTheme }: { session: Session; theme: Theme; onToggleTheme: () => void }) {
-  const [page, setPage] = useState<PageKey>("dashboard");
+  const [page, setPage] = useState<PageKey>("pos");
   const [data, setData] = useState<WorkspaceData>({ services: [], settings: null, campuses: [], majors: [], customers: [], orders: [], leads: [] });
   const [staffRole, setStaffRole] = useState("staff");
   const [staffName, setStaffName] = useState(session.user.email || "Staf");
@@ -175,20 +175,22 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
   const refresh = useCallback(async () => {
     if (!supabase) return;
     setLoadError("");
-    const [profile, services, settings, campuses, majors, customers, orderRows, leads] = await Promise.all([
-      supabase.from("staff_members").select("display_name, role, is_active").eq("user_id", session.user.id).maybeSingle(),
+    const profile = await supabase.from("staff_members").select("display_name, role, is_active").eq("user_id", session.user.id).maybeSingle();
+    if (profile.error || !profile.data?.is_active) {
+      setLoadError("Akun ini belum terdaftar sebagai staf aktif. Minta owner mengaktifkan akses Anda.");
+      await supabase.auth.signOut(); setLoading(false); return;
+    }
+    const [services, settings, campuses, majors, customers, orderRows, leads] = await Promise.all([
       supabase.from("services").select("id,name,unit_price,unit_label,is_active,sort_order").order("sort_order"),
       supabase.from("app_settings").select("*").eq("id", 1).maybeSingle(),
       supabase.from("campuses").select("id,name").order("name"),
       supabase.from("majors").select("id,name").order("name"),
       supabase.from("customers").select("id,name,whatsapp,gopay_number,campus_id,major_id,referral_code,campus:campuses(id,name),major:majors(id,name)").order("created_at", { ascending: false }).limit(1000),
       supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(1000),
-      supabase.from("referral_leads").select("id,prospect_name,prospect_whatsapp,referral_code,status,created_at,order_id,referrer_customer_id").order("created_at", { ascending: false }).limit(1000),
+      profile.data.role === "owner"
+        ? supabase.from("referral_leads").select("id,prospect_name,prospect_whatsapp,referral_code,status,created_at,order_id,referrer_customer_id").order("created_at", { ascending: false }).limit(1000)
+        : Promise.resolve({ data: [], error: null }),
     ]);
-    if (profile.error || !profile.data?.is_active) {
-      setLoadError("Akun ini belum terdaftar sebagai staf aktif. Minta owner mengaktifkan akses Anda.");
-      await supabase.auth.signOut(); setLoading(false); return;
-    }
     const errors = [services.error, settings.error, campuses.error, majors.error, customers.error, orderRows.error, leads.error].filter(Boolean);
     if (errors.length) setLoadError(errors[0]?.message || "Gagal memuat data.");
     setStaffRole(profile.data.role);
@@ -211,14 +213,20 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
 
   const staffAdmin = staffRole === "owner";
   const nav = [
-    { key: "dashboard" as const, label: "Ringkasan", icon: LayoutDashboard, group: "Workspace" },
     { key: "pos" as const, label: "Order baru", icon: ShoppingBag, group: "Workspace" },
     { key: "orders" as const, label: "Order", icon: FileText, count: data.orders.filter(o => o.status !== "paid_and_delivered").length, group: "Workspace" },
-    { key: "cashback" as const, label: "Cashback", icon: Wallet, count: data.orders.filter(o => o.cashback_status === "ready_for_payout").length, group: "Keuangan" },
-    { key: "analytics" as const, label: "Analitik", icon: BadgePercent, group: "Keuangan" },
-    ...(staffAdmin ? [{ key: "settings" as const, label: "Pengaturan", icon: Settings2, group: "Sistem" }] : []),
+    ...(staffAdmin ? [
+      { key: "dashboard" as const, label: "Ringkasan", icon: LayoutDashboard, group: "Keuangan" },
+      { key: "cashback" as const, label: "Cashback", icon: Wallet, count: data.orders.filter(o => o.cashback_status === "ready_for_payout").length, group: "Keuangan" },
+      { key: "analytics" as const, label: "Analitik", icon: BadgePercent, group: "Keuangan" },
+      { key: "settings" as const, label: "Pengaturan", icon: Settings2, group: "Sistem" },
+    ] : []),
   ];
-  const pageTitle = nav.find(n => n.key === page)?.label || "Ringkasan";
+  const pageTitle = nav.find(n => n.key === page)?.label || "Order baru";
+
+  useEffect(() => {
+    if (!staffAdmin && page !== "pos" && page !== "orders") setPage("pos");
+  }, [staffAdmin, page]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -337,11 +345,11 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
     <main className="main-area"><header className="topbar"><button className="mobile-toggle" onClick={() => setMobileMenu(true)}><Clipboard size={18} /></button><div className="breadcrumbs"><span>Workspace</span><span>/</span><strong>{pageTitle}</strong></div><div className="topbar-right"><ThemeToggle theme={theme} onToggle={onToggleTheme} /><div className="date-chip"><CalendarClock size={15} />{new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "2-digit", month: "long" }).format(new Date())}</div><button className="refresh-btn" onClick={() => void refresh()} title="Muat ulang"><RefreshCw size={16} /></button><div className="avatar avatar-small">{staffName.slice(0, 1).toUpperCase()}</div></div></header>
       {loadError && <div className="inline-error"><X size={15} />{loadError}<button onClick={() => void refresh()}>Coba lagi</button></div>}
       <div className="page-content">
-        {page === "dashboard" && <Dashboard data={data} onNewOrder={() => setPage("pos")} onOpenOrders={() => setPage("orders")} onOpenCashback={() => setPage("cashback")} />}
+        {page === "dashboard" && staffAdmin && <Dashboard data={data} onNewOrder={() => setPage("pos")} onOpenOrders={() => setPage("orders")} onOpenCashback={() => setPage("cashback")} />}
         {page === "pos" && <NewOrder data={data} onSave={createOrder} onCreateLead={createReferralLead} onAddLookup={addLookup} toast={setToast} />}
         {page === "orders" && <Orders data={data} onPreview={markPreview} onDeliver={markDelivered} onRevision={recordRevision} />}
-        {page === "cashback" && <CashbackQueue data={data} onPay={payReferrer} canMarkPayout={staffAdmin} />}
-        {page === "analytics" && <Analytics data={data} />}
+        {page === "cashback" && staffAdmin && <CashbackQueue data={data} onPay={payReferrer} canMarkPayout={staffAdmin} />}
+        {page === "analytics" && staffAdmin && <Analytics data={data} />}
         {page === "settings" && staffAdmin && <Settings data={data} onSaveSettings={saveSettings} onSaveService={saveService} onAddLookup={addLookup} />}
       </div>
     </main>
