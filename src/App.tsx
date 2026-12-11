@@ -11,8 +11,9 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import { hasSupabaseConfig, supabase } from "./lib/supabase";
 import { idr, normalizeWhatsapp, shortDate, whatsappLink } from "./lib/format";
-import type { AppSettings, Customer, Lookup, Order, OrderStatus, Service } from "./lib/types";
+import type { AppSettings, Customer, Lookup, Order, OrderPayment, OrderStatus, Service } from "./lib/types";
 import { InvoiceModal, startInvoiceClipboardTask } from "./InvoiceModal";
+import { PaymentModal } from "./PaymentModal";
 
 const statusLabels: Record<OrderStatus, string> = {
   in_progress: "In Progress",
@@ -174,6 +175,7 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
   const [mobileMenu, setMobileMenu] = useState(false);
   const [invoiceFor, setInvoiceFor] = useState<Order | null>(null);
   const [invoiceClipboardTask, setInvoiceClipboardTask] = useState<ReturnType<typeof startInvoiceClipboardTask> | null>(null);
+  const [paymentFor, setPaymentFor] = useState<Order | null>(null);
 
   const refresh = useCallback(async () => {
     if (!supabase) return;
@@ -183,7 +185,7 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
       setLoadError("Akun ini belum terdaftar sebagai staf aktif. Minta owner mengaktifkan akses Anda.");
       await supabase.auth.signOut(); setLoading(false); return;
     }
-    const [services, settings, campuses, majors, customers, orderRows, leads] = await Promise.all([
+    const [services, settings, campuses, majors, customers, orderRows, leads, paymentRows] = await Promise.all([
       supabase.from("services").select("id,name,unit_price,unit_label,is_active,sort_order").order("sort_order"),
       supabase.from("app_settings").select("*").eq("id", 1).maybeSingle(),
       supabase.from("campuses").select("id,name").order("name"),
@@ -193,15 +195,22 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
       profile.data.role === "owner"
         ? supabase.from("referral_leads").select("id,prospect_name,prospect_whatsapp,referral_code,status,created_at,order_id,referrer_customer_id").order("created_at", { ascending: false }).limit(1000)
         : Promise.resolve({ data: [], error: null }),
+      supabase.from("order_payments").select("id,order_id,amount_received,amount_applied,change_amount,created_at").order("created_at"),
     ]);
-    const errors = [services.error, settings.error, campuses.error, majors.error, customers.error, orderRows.error, leads.error].filter(Boolean);
+    const tenderRows = paymentRows.data?.length ? await supabase.from("order_payment_tenders").select("id,payment_id,method,amount_received,amount_applied,bank_name").in("payment_id", paymentRows.data.map(p => p.id)) : { data: [], error: null };
+    const errors = [services.error, settings.error, campuses.error, majors.error, customers.error, orderRows.error, leads.error, paymentRows.error, tenderRows.error].filter(Boolean);
     if (errors.length) setLoadError(errors[0]?.message || "Gagal memuat data.");
     setStaffRole(profile.data.role);
     setStaffName(profile.data.display_name || session.user.email || "Staf");
     const rawCustomers = (customers.data || []) as unknown as Customer[];
     const customerMap = new Map(rawCustomers.map(c => [c.id, c]));
+    const paymentsByOrder = new Map<string, OrderPayment[]>();
+    for (const row of paymentRows.data || []) {
+      const payment = { ...row, tenders: (tenderRows.data || []).filter(t => t.payment_id === row.id) } as unknown as OrderPayment;
+      paymentsByOrder.set(row.order_id, [...(paymentsByOrder.get(row.order_id) || []), payment]);
+    }
     const orders = ((orderRows.data || []) as unknown as Order[]).map(order => ({
-      ...order, customer: customerMap.get(order.customer_id), referrer: order.referrer_customer_id ? customerMap.get(order.referrer_customer_id) : undefined,
+      ...order, customer: customerMap.get(order.customer_id), referrer: order.referrer_customer_id ? customerMap.get(order.referrer_customer_id) : undefined, payments: paymentsByOrder.get(order.id) || [],
     }));
     setData({
       services: (services.data || []) as Service[], settings: settings.data as AppSettings | null,
@@ -266,7 +275,29 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
     setToast("Order ditandai Preview Sent."); await refresh();
   }
 
+  async function saveOrderPayment(order: Order, tenders: { method: string; amount: string; bank: string }[]) {
+    const clipboardTask = startInvoiceClipboardTask();
+    const { data: paymentId, error } = await supabase!.rpc("record_order_payment", {
+      p_order_id: order.id,
+      p_tenders: tenders.map(tender => ({ method: tender.method, amount: tender.amount, bank_name: tender.bank || null })),
+    });
+    if (error) { clipboardTask.rejectImage(error); setToast(error.message); return false; }
+    const { data: paymentRow, error: paymentError } = await supabase!.from("order_payments").select("id,order_id,amount_received,amount_applied,change_amount,created_at").eq("id", paymentId).single();
+    const { data: tenderRows, error: tenderError } = await supabase!.from("order_payment_tenders").select("id,payment_id,method,amount_received,amount_applied,bank_name").eq("payment_id", paymentId);
+    if (paymentError || tenderError || !paymentRow) {
+      clipboardTask.rejectImage(paymentError || tenderError || new Error("Pembayaran tersimpan, tetapi struk tidak dapat dimuat."));
+      setToast("Pembayaran tersimpan, tetapi data struk gagal dimuat. Muat ulang halaman untuk mencoba lagi."); await refresh(); return true;
+    }
+    const payment = { ...paymentRow, tenders: tenderRows || [] } as unknown as OrderPayment;
+    const updatedOrder = { ...order, payments: [...(order.payments || []), payment] };
+    setInvoiceClipboardTask(clipboardTask); setInvoiceFor(updatedOrder); setPaymentFor(null);
+    setToast("Pembayaran tercatat. Pratinjau struk dibuka dan gambar disalin.");
+    await refresh(); return true;
+  }
+
   async function markDelivered(order: Order) {
+    const paid = (order.payments || []).reduce((sum, payment) => sum + Number(payment.amount_applied), 0);
+    if (paid < Number(order.total_amount)) { setToast(`Pembayaran belum lunas. Sisa ${idr(Number(order.total_amount) - paid)} harus dicatat terlebih dahulu.`); return; }
     if (!window.confirm(`Pastikan pembayaran ${idr(order.total_amount)} sudah diterima penuh dan file final sudah dikirim.`)) return;
     const { error } = await supabase!.rpc("mark_order_paid_and_delivered", { p_order_id: order.id });
     if (error) { setToast(error.message); return; }
@@ -310,7 +341,7 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
     if (readError || !saved) { clipboardTask.rejectImage(readError); throw readError || new Error("Order tersimpan, tetapi invoice tidak dapat dibaca."); }
     const rawCustomer = await supabase!.from("customers").select("id,name,whatsapp,gopay_number,campus_id,major_id,referral_code,campus:campuses(id,name),major:majors(id,name)").eq("id", saved.customer_id).single();
     if (rawCustomer.error) { clipboardTask.rejectImage(rawCustomer.error); throw rawCustomer.error; }
-    const order = { ...saved, customer: rawCustomer.data } as unknown as Order;
+    const order = { ...saved, customer: rawCustomer.data, payments: [] } as unknown as Order;
     await refresh(); setInvoiceClipboardTask(clipboardTask); setInvoiceFor(order); setToast(`Order berhasil disimpan: ${String(result)}`);
     return order;
   }
@@ -356,7 +387,7 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
       <div className="page-content">
         {page === "dashboard" && staffAdmin && <Dashboard data={data} onNewOrder={() => setPage("pos")} onOpenOrders={() => setPage("orders")} onOpenCashback={() => setPage("cashback")} />}
         {page === "pos" && <NewOrder data={data} onSave={createOrder} onCreateLead={createReferralLead} onAddLookup={addLookup} toast={setToast} />}
-        {page === "orders" && <Orders data={data} onPreview={markPreview} onDeliver={markDelivered} onRevision={recordRevision} />}
+        {page === "orders" && <Orders data={data} onPreview={markPreview} onDeliver={markDelivered} onRevision={recordRevision} onPayment={setPaymentFor} onReceipt={setInvoiceFor} />}
         {page === "cashback" && staffAdmin && <CashbackQueue data={data} onPay={payReferrer} canMarkPayout={staffAdmin} />}
         {page === "analytics" && staffAdmin && <Analytics data={data} />}
         {page === "settings" && staffAdmin && <Settings data={data} onSaveSettings={saveSettings} onSaveService={saveService} onAddLookup={addLookup} />}
@@ -364,6 +395,7 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
     </main>
     {toast && <div className="toast"><CheckCircle2 size={17} />{toast}</div>}
     {invoiceFor && <InvoiceModal order={invoiceFor} settings={data.settings} clipboardTask={invoiceClipboardTask} onClose={() => { setInvoiceFor(null); setInvoiceClipboardTask(null); window.setTimeout(() => document.getElementById("service-search")?.focus(), 0); }} />}
+    {paymentFor && <PaymentModal order={paymentFor} onClose={() => setPaymentFor(null)} onSave={tenders => saveOrderPayment(paymentFor, tenders)} />}
   </div>;
 }
 
@@ -570,7 +602,7 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
   </>;
 }
 
-function Orders({ data, onPreview, onDeliver, onRevision }: { data: WorkspaceData; onPreview: (o: Order) => Promise<void>; onDeliver: (o: Order) => Promise<void>; onRevision: (o: Order) => Promise<void> }) {
+function Orders({ data, onPreview, onDeliver, onRevision, onPayment, onReceipt }: { data: WorkspaceData; onPreview: (o: Order) => Promise<void>; onDeliver: (o: Order) => Promise<void>; onRevision: (o: Order) => Promise<void>; onPayment: (o: Order) => void; onReceipt: (o: Order) => void }) {
   const [filter, setFilter] = useState<"all" | OrderStatus>("all");
   const [search, setSearch] = useState("");
   const filtered = data.orders.filter(order => {
@@ -580,13 +612,13 @@ function Orders({ data, onPreview, onDeliver, onRevision }: { data: WorkspaceDat
   });
   return <><div className="page-heading"><div><p className="eyebrow">ORDER MANAGEMENT</p><h1>Pipeline order</h1><p className="subheading">Pantau progress, pembayaran, dan masa garansi revisi.</p></div><div className="heading-tags"><span><Clock3 size={14} />{filtered.length} order</span></div></div>
     <div className="panel order-panel"><div className="order-toolbar"><div className="filter-tabs"><button className={filter === "all" ? "selected" : ""} onClick={() => setFilter("all")}>Semua <b>{data.orders.length}</b></button>{(["in_progress", "preview_sent", "paid_and_delivered"] as OrderStatus[]).map(status => <button key={status} className={filter === status ? "selected" : ""} onClick={() => setFilter(status)}>{statusLabels[status]} <b>{data.orders.filter(o => o.status === status).length}</b></button>)}</div><div className="table-search"><Search size={15} /><input id="order-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari order, WA, kampus" /></div></div>
-      <OrderTable orders={filtered} onPreview={onPreview} onDeliver={onDeliver} onRevision={onRevision} />
+      <OrderTable orders={filtered} onPreview={onPreview} onDeliver={onDeliver} onRevision={onRevision} onPayment={onPayment} onReceipt={onReceipt} />
       {!filtered.length && <div className="empty-state">Belum ada order yang cocok dengan filter ini.</div>}
     </div></>;
 }
 
-function OrderTable({ orders, compact = false, onPreview, onDeliver, onRevision }: { orders: Order[]; compact?: boolean; onPreview?: (o: Order) => Promise<void>; onDeliver?: (o: Order) => Promise<void>; onRevision?: (o: Order) => Promise<void> }) {
-  return <div className="table-scroll"><table className={`data-table ${compact ? "compact" : ""}`}><thead><tr><th>Order</th><th>Pelanggan</th>{!compact && <th>Sumber</th>}<th>Jumlah</th><th>Status</th>{!compact && <th>Garansi</th>}{!compact && <th>Aksi</th>}</tr></thead><tbody>{orders.map(order => <tr key={order.id}><td><div className="order-code">{order.order_code}</div><small>{shortDate(order.created_at)}</small></td><td><div className="customer-table-name">{order.customer?.name || "Pelanggan"}</div><small>{order.customer?.whatsapp || "—"}</small></td>{!compact && <td>{order.referred_by_code ? <span className="source-pill referral"><Tag size={12} /> Referral</span> : <span className="source-pill">{order.lead_source}</span>}</td>}<td><strong>{idr(order.total_amount)}</strong>{order.discount_amount > 0 && <small className="discount-hint">Diskon {idr(order.discount_amount)}</small>}</td><td><StatusPill status={order.status} /></td>{!compact && <td>{order.status === "paid_and_delivered" ? <Warranty order={order} /> : <span className="muted-text">—</span>}</td>}{!compact && <td><div className="row-actions">{order.status === "in_progress" && onPreview && <Button variant="secondary" className="small-btn" onClick={() => void onPreview(order)}><MessageCircle size={14} /> Preview</Button>}{order.status === "preview_sent" && onDeliver && <Button className="small-btn" onClick={() => void onDeliver(order)}><FileCheck2 size={14} /> Lunas & kirim</Button>}{order.status === "paid_and_delivered" && order.revision_count < 2 && onRevision && <Button variant="secondary" className="small-btn" onClick={() => void onRevision(order)}><RefreshCw size={14} /> Catat revisi</Button>}</div></td>}</tr>)}</tbody></table></div>;
+function OrderTable({ orders, compact = false, onPreview, onDeliver, onRevision, onPayment, onReceipt }: { orders: Order[]; compact?: boolean; onPreview?: (o: Order) => Promise<void>; onDeliver?: (o: Order) => Promise<void>; onRevision?: (o: Order) => Promise<void>; onPayment?: (o: Order) => void; onReceipt?: (o: Order) => void }) {
+  return <div className="table-scroll"><table className={`data-table ${compact ? "compact" : ""}`}><thead><tr><th>Order</th><th>Pelanggan</th>{!compact && <th>Sumber</th>}<th>Jumlah</th>{!compact && <th>Pembayaran</th>}<th>Status</th>{!compact && <th>Garansi</th>}{!compact && <th>Aksi</th>}</tr></thead><tbody>{orders.map(order => { const paid = (order.payments || []).reduce((sum, payment) => sum + Number(payment.amount_applied), 0); const due = Math.max(0, Number(order.total_amount) - paid); return <tr key={order.id}><td><div className="order-code">{order.order_code}</div><small>{shortDate(order.created_at)}</small></td><td><div className="customer-table-name">{order.customer?.name || "Pelanggan"}</div><small>{order.customer?.whatsapp || "—"}</small></td>{!compact && <td>{order.referred_by_code ? <span className="source-pill referral"><Tag size={12} /> Referral</span> : <span className="source-pill">{order.lead_source}</span>}</td>}<td><strong>{idr(order.total_amount)}</strong>{order.discount_amount > 0 && <small className="discount-hint">Diskon {idr(order.discount_amount)}</small>}</td>{!compact && <td><strong>{due === 0 ? "Lunas" : paid ? `Sisa ${idr(due)}` : "Belum bayar"}</strong><small>{paid ? `Dibayar ${idr(paid)}` : ""}</small></td>}<td><StatusPill status={order.status} /></td>{!compact && <td>{order.status === "paid_and_delivered" ? <Warranty order={order} /> : <span className="muted-text">—</span>}</td>}{!compact && <td><div className="row-actions">{onReceipt && <Button variant="secondary" className="small-btn" onClick={() => onReceipt(order)}><FileText size={14} /> Struk</Button>}{order.status === "in_progress" && onPreview && <Button variant="secondary" className="small-btn" onClick={() => void onPreview(order)}><MessageCircle size={14} /> Preview</Button>}{order.status === "preview_sent" && due > 0 && onPayment && <Button variant="secondary" className="small-btn" onClick={() => onPayment(order)}><Banknote size={14} /> Catat bayar</Button>}{order.status === "preview_sent" && due === 0 && onDeliver && <Button className="small-btn" onClick={() => void onDeliver(order)}><FileCheck2 size={14} /> Lunas & kirim</Button>}{order.status === "paid_and_delivered" && order.revision_count < 2 && onRevision && <Button variant="secondary" className="small-btn" onClick={() => void onRevision(order)}><RefreshCw size={14} /> Catat revisi</Button>}</div></td>}</tr>; })}</tbody></table></div>;
 }
 
 function StatusPill({ status }: { status: OrderStatus }) {

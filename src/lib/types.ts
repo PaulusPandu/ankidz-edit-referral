@@ -31,6 +31,9 @@ export type OrderItem = {
   line_total: number;
 };
 
+export type PaymentTender = { id: string; method: "Cash" | "Transfer Bank" | "QRIS"; amount_received: number; amount_applied: number; bank_name: string | null };
+export type OrderPayment = { id: string; order_id: string; amount_received: number; amount_applied: number; change_amount: number; created_at: string; tenders: PaymentTender[] };
+
 export type Order = {
   id: string;
   order_code: string;
@@ -53,6 +56,7 @@ export type Order = {
   created_at: string;
   customer?: Customer;
   referrer?: Customer;
+  payments?: OrderPayment[];
 };
 
 export type AppSettings = {
