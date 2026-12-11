@@ -12,6 +12,7 @@ import type { Session } from "@supabase/supabase-js";
 import { hasSupabaseConfig, supabase } from "./lib/supabase";
 import { idr, normalizeWhatsapp, shortDate, whatsappLink } from "./lib/format";
 import type { AppSettings, Customer, Lookup, Order, OrderStatus, Service } from "./lib/types";
+import { InvoiceModal, startInvoiceClipboardTask } from "./InvoiceModal";
 
 const statusLabels: Record<OrderStatus, string> = {
   in_progress: "In Progress",
@@ -171,6 +172,8 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
   const [loadError, setLoadError] = useState("");
   const [toast, setToast] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [invoiceFor, setInvoiceFor] = useState<Order | null>(null);
+  const [invoiceClipboardTask, setInvoiceClipboardTask] = useState<ReturnType<typeof startInvoiceClipboardTask> | null>(null);
 
   const refresh = useCallback(async () => {
     if (!supabase) return;
@@ -297,13 +300,19 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
     setToast("Pembayaran cashback ditandai selesai."); await refresh();
   }
 
-  async function createOrder(payload: { customer: Record<string, unknown>; items: { service_id: string; qty: number }[]; leadSource: string; referralCode: string; notes: string }) {
+  async function createOrder(payload: { customer: Record<string, unknown>; items: { service_id: string; qty: number }[]; leadSource: string; referralCode: string; notes: string }, clipboardTask: ReturnType<typeof startInvoiceClipboardTask>) {
     const { data: result, error } = await supabase!.rpc("create_order", {
       p_customer: payload.customer, p_items: payload.items, p_lead_source: payload.leadSource,
       p_referral_code: payload.referralCode || null, p_notes: payload.notes || null,
     });
-    if (error) throw error;
-    await refresh(); setPage("orders"); setToast(`Order berhasil disimpan: ${String(result)}`);
+    if (error) { clipboardTask.rejectImage(error); throw error; }
+    const { data: saved, error: readError } = await supabase!.from("orders").select("*").eq("order_code", String(result)).single();
+    if (readError || !saved) { clipboardTask.rejectImage(readError); throw readError || new Error("Order tersimpan, tetapi invoice tidak dapat dibaca."); }
+    const rawCustomer = await supabase!.from("customers").select("id,name,whatsapp,gopay_number,campus_id,major_id,referral_code,campus:campuses(id,name),major:majors(id,name)").eq("id", saved.customer_id).single();
+    if (rawCustomer.error) { clipboardTask.rejectImage(rawCustomer.error); throw rawCustomer.error; }
+    const order = { ...saved, customer: rawCustomer.data } as unknown as Order;
+    await refresh(); setInvoiceClipboardTask(clipboardTask); setInvoiceFor(order); setToast(`Order berhasil disimpan: ${String(result)}`);
+    return order;
   }
 
   async function createReferralLead(payload: { name: string; whatsapp: string; code: string; campusId: string | null; majorId: string | null }) {
@@ -354,6 +363,7 @@ function StaffConsole({ session, theme, onToggleTheme }: { session: Session; the
       </div>
     </main>
     {toast && <div className="toast"><CheckCircle2 size={17} />{toast}</div>}
+    {invoiceFor && <InvoiceModal order={invoiceFor} settings={data.settings} clipboardTask={invoiceClipboardTask} onClose={() => { setInvoiceFor(null); setInvoiceClipboardTask(null); window.setTimeout(() => document.getElementById("service-search")?.focus(), 0); }} />}
   </div>;
 }
 
@@ -408,7 +418,7 @@ function Metric({ title, value, helper, icon: Icon, tone, action }: { title: str
 
 function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
   data: WorkspaceData;
-  onSave: (payload: { customer: Record<string, unknown>; items: { service_id: string; qty: number }[]; leadSource: string; referralCode: string; notes: string }) => Promise<void>;
+  onSave: (payload: { customer: Record<string, unknown>; items: { service_id: string; qty: number }[]; leadSource: string; referralCode: string; notes: string }, clipboardTask: ReturnType<typeof startInvoiceClipboardTask>) => Promise<Order>;
   onCreateLead: (payload: { name: string; whatsapp: string; code: string; campusId: string | null; majorId: string | null }) => Promise<void>;
   onAddLookup: (table: "campuses" | "majors", name: string) => Promise<void>;
   toast: (message: string) => void;
@@ -491,19 +501,21 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
 
   async function saveOrder() {
     setBusy(true); setError("");
+    let clipboardTask: ReturnType<typeof startInvoiceClipboardTask> | null = null;
     try {
       if (!name.trim()) throw new Error("Isi nama pelanggan.");
       if (!normalizedWa.startsWith("628") || normalizedWa.length < 10) throw new Error("Nomor WhatsApp harus valid dengan awalan 628.");
       if (!Object.values(cart).some(qty => qty > 0)) throw new Error("Tambahkan minimal satu layanan.");
       if (leadSource === "Referral (Teman)" && !referralCode.trim()) throw new Error("Masukkan kode referral teman.");
       if (referralCode.trim() && validatedReferralKey !== referralCheckKey) throw new Error("Periksa kembali kode referral setelah mengubah WhatsApp atau layanan.");
+      clipboardTask = startInvoiceClipboardTask();
       await onSave({
         customer: { name: name.trim(), whatsapp: normalizedWa, gopay_number: normalizeWhatsapp(gopay) || normalizedWa, campus_id: campusId || null, major_id: majorId || null },
         items: Object.entries(cart).filter(([, qty]) => qty > 0).map(([service_id, qty]) => ({ service_id, qty })),
         leadSource, referralCode: referralCode.trim().toUpperCase(), notes,
-      });
-      setCart({}); setNotes(""); setReferralCode(""); setReferralResult(null);
-    } catch (e) { setError((e as Error).message); }
+      }, clipboardTask);
+      setCart({}); setNotes(""); setReferralCode(""); setReferralResult(null); setCustomer(null); setWhatsapp(""); setName(""); setCampusId(""); setMajorId(""); setGopay(""); setLeadSource("Lainnya"); setValidatedReferralKey(""); setReferralOpen(false);
+    } catch (e) { clipboardTask?.rejectImage(e); setError((e as Error).message); }
     setBusy(false);
   }
 
