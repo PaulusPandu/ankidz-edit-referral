@@ -19,7 +19,7 @@ const statusLabels: Record<OrderStatus, string> = {
   paid_and_delivered: "Paid & Delivered",
 };
 const leadSources = [
-  "WhatsApp", "Repeat Order", "Referral (Teman)", "Ankidz Print Pamulang", "Ankidz Print Pakuan",
+  "Repeat Order", "Referral (Teman)", "Ankidz Print Pamulang", "Ankidz Print Pakuan",
   "Ankidz Print Bogor", "Ankidz Print Depok", "Instagram", "TikTok", "Google",
   "Shopee", "Tokopedia", "Lainnya",
 ];
@@ -396,7 +396,7 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
   const [campusId, setCampusId] = useState("");
   const [majorId, setMajorId] = useState("");
   const [gopay, setGopay] = useState("");
-  const [leadSource, setLeadSource] = useState("WhatsApp");
+  const [leadSource, setLeadSource] = useState("Lainnya");
   const [referralCode, setReferralCode] = useState("");
   const [referralOpen, setReferralOpen] = useState(false);
   const [referralResult, setReferralResult] = useState<Record<string, unknown> | null>(null);
@@ -434,7 +434,7 @@ function NewOrder({ data, onSave, onCreateLead, onAddLookup, toast }: {
       if (cancelled) return;
       if (found) {
         const c = found as Customer; setCustomer(c); setName(c.name); setCampusId(c.campus_id || ""); setMajorId(c.major_id || ""); setGopay(c.gopay_number || c.whatsapp); setLeadSource("Repeat Order"); setReferralCode(""); setReferralResult(null);
-      } else { setCustomer(null); setName(""); setCampusId(""); setMajorId(""); setGopay(""); setReferralCode(""); setReferralResult(null); setValidatedReferralKey(""); setLeadSource("WhatsApp"); }
+      } else { setCustomer(null); setName(""); setCampusId(""); setMajorId(""); setGopay(""); setReferralCode(""); setReferralResult(null); setValidatedReferralKey(""); setLeadSource("Lainnya"); }
       setLookupBusy(false);
     }, 350);
     return () => { cancelled = true; clearTimeout(timer); };
