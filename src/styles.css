@@ -137,7 +137,19 @@ html[data-theme="dark"] .page-heading h1,html[data-theme="dark"] .panel h2,html[
 html[data-theme="dark"] .payment-modal .modal-icon{background:#20352a;color:#a7dcb3}html[data-theme="dark"] .change-box{background:#392f1e;color:#f1c478}html[data-theme="dark"] .invoice-modal{background:#17211b;color:#e4ebe6}html[data-theme="dark"] .invoice-close{background:#202a23;border-color:#354139;color:#d3ddd6}
 @media(max-width:560px){.payment-modal{padding:16px}.edit-tender-row{grid-template-columns:1fr}.edit-tender-row select:nth-child(3){grid-column:auto}.modal-actions{flex-direction:column-reverse}.modal-actions .button{justify-content:center}.receipt-modal>footer{grid-template-columns:1fr 1fr}.receipt-modal>footer .button:last-child{grid-column:1/-1}}
 .payment-history{margin:0 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:9px}.payment-history>strong{display:block;margin-bottom:7px;font-size:13px}.payment-history>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;color:var(--muted);font-size:13px}.payment-history b{color:var(--ink);white-space:nowrap}
-@media print{body:has(.invoice-backdrop) .thermal-preview,body:has(.invoice-backdrop) .thermal-preview *{visibility:visible!important}.thermal-preview{width:80mm!important;max-height:none!important;overflow:visible!important;margin:0 auto!important;box-shadow:none!important}.receipt-modal>header,.receipt-modal>footer,.receipt-modal .invoice-copy-status{display:none!important}.receipt-modal{border:0!important;padding:0!important}.invoice-backdrop{background:white!important}}
+@page{size:58mm auto;margin:2mm}
+@media print{body:has(.invoice-backdrop) .thermal-preview,body:has(.invoice-backdrop) .thermal-preview *{visibility:visible!important}.thermal-preview{width:54mm!important;max-height:none!important;overflow:visible!important;margin:0 auto!important;box-shadow:none!important}.thermal-preview img{width:54mm!important;height:auto!important}.receipt-modal>header,.receipt-modal>footer,.receipt-modal .invoice-copy-status{display:none!important}.receipt-modal{width:54mm!important;border:0!important;padding:0!important}.invoice-backdrop{background:white!important;padding:0!important}}
 
 /* Keep dense admin pages readable during fast keyboard operation. */
 .shell{font-size:15px}.shell .page-content{font-size:15px}.shell small,.shell .muted-text,.shell .eyebrow,.shell .online-status{font-size:13px}.shell .nav-label{font-size:12px}.shell .nav-item{font-size:15px;min-height:44px}.shell .page-heading h1{font-size:29px}.shell .subheading,.shell .panel-head p,.shell .section-heading p{font-size:14px}.shell .data-table{font-size:14px}.shell .data-table th{font-size:13px}.shell .data-table td{font-size:14px;padding-top:13px;padding-bottom:13px}.shell .data-table td small{font-size:13px}.shell .button,.shell input,.shell select,.shell textarea{font-size:14px}.shell label,.shell .field-label-row{font-size:14px}.shell .settings-fields label,.shell .form-grid label,.shell .sheet-customer-grid label,.shell .sheet-extra-fields label{font-size:14px}.shell .service-setting-row>div:first-child strong,.shell .service-setting-price input{font-size:13px}.shell .service-setting-row>div:first-child span{font-size:12px}.shell .metric-helper,.shell .metric-card p{font-size:13px}
+
+/* Compact, distraction-free workspace controls. */
+.shell.sidebar-hidden .sidebar{display:none!important}
+.shell.sidebar-hidden .main-area{margin-left:0!important}
+.shell{font-size:16px}
+.shell .page-content{font-size:16px}
+.shell .button,.shell input,.shell select,.shell textarea{font-size:15px}
+.shell .data-table,.shell .data-table td{font-size:15px}
+.shell .metric-card p,.shell .metric-helper,.shell .panel-head p,.shell .section-heading p{font-size:14px}
+.shell .nav-shortcut{font-size:12px}
+html[data-theme="dark"] .panel .button-secondary{background:#202a23;color:#d8e0da;border-color:#354139}
